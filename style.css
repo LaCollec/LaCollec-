@@ -264,3 +264,8 @@ body{ background:var(--asphalt); }
   display:flex; align-items:center; justify-content:center; color:var(--orange);
   font-size:9px; font-weight:700; text-align:center; flex-shrink:0; transform:rotate(-14deg);
 }
+
+/* ---------- GALERIE (fiches avec plusieurs photos) ---------- */
+.lc-modal:has(.lc-gallery){ max-height:92vh; overflow-y:auto; }
+.lc-gallery{ display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; padding:14px 22px 6px; }
+.lc-gallery img{ flex:0 0 100%; width:100%; aspect-ratio:4/3; object-fit:cover; scroll-snap-align:center; border-radius:2px; }

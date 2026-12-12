@@ -118,6 +118,8 @@ function lcOpenModal(carId){
       <div class="lc-modal-name">${car.name}</div>
       <div class="lc-modal-owner">${ownerLine}</div>
     </div>
+    ${(car.photos || []).length > 1 ? `<div class="lc-gallery">${car.photos.map((f, i) =>
+      `<img src="photos/${f}" alt="${car.name}, photo ${i+1}" loading="lazy">`).join('')}</div>` : ''}
     <div class="lc-modal-specs">
       ${car.specs.map(s => `<div class="lc-spec-row"><span>${s[0]}</span><span>${s[1]}</span></div>`).join('')}
     </div>

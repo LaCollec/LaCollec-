@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LA COLLEC' · Administration</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .adm{ max-width:620px; margin:0 auto; padding:40px 20px 80px; }
+  .adm h1{ font-size:40px; margin-bottom:8px; }
+  .adm fieldset{ border:0; border-top:1px solid var(--line); margin-top:28px; padding-top:18px; display:grid; gap:14px; }
+  .adm legend{ font-weight:700; padding-right:10px; }
+  .adm label{ display:grid; gap:6px; font-size:13px; color:var(--muted); }
+  .adm input, .adm textarea{ width:100%; background:var(--surface); border:1px solid var(--line); border-radius:2px; color:var(--ivory); padding:12px; font:14px 'Inter',sans-serif; }
+  .adm input[type=checkbox]{ width:auto; }
+  .adm input[type=color]{ height:46px; padding:4px; }
+  .adm .check{ display:flex; gap:10px; align-items:center; }
+  .adm button{ margin-top:28px; border:0; cursor:pointer; }
+  .adm button:disabled{ opacity:.5; cursor:wait; }
+  #status{ margin-top:16px; color:var(--orange); white-space:pre-line; }
+</style>
+</head>
+<body>
+<div class="lc-root">
+<main class="adm">
+  <a class="lc-back-link" href="index.html">Retour au site</a>
+  <h1 class="display">Ajouter une voiture</h1>
+  <form id="form">
+    <fieldset>
+      <legend>Accès</legend>
+      <label>Dépôt GitHub (pseudo/nom-du-depot)<input name="repo" autocomplete="username" required></label>
+      <label>Token GitHub<input name="token" type="password" autocomplete="current-password" required></label>
+      <label>Branche<input name="branch" value="main" required></label>
+      <label>Dossier du site dans le dépôt (vide si à la racine)<input name="dir"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Voiture</legend>
+      <label>Nom<input name="nom" required placeholder="Audi RS3 8Y"></label>
+      <label>Couleur / version<input name="couleur" required placeholder="Blanche · 2021"></label>
+      <label>Pseudo du propriétaire (vide si croisée en rassemblement)<input name="owner"></label>
+      <label>Badge<input name="badge" required placeholder="400 CH"></label>
+      <label>Description<textarea name="desc" rows="3" required></textarea></label>
+      <label>Chiffre mis en avant<input name="stat" required placeholder="0-100 en 3.8s"></label>
+      <label>Teinte de la carte<input name="tint" type="color" value="#2a2a2e"></label>
+      <label class="check"><input name="featured" type="checkbox">Afficher sur la page d’accueil</label>
+    </fieldset>
+    <fieldset>
+      <legend>Fiche technique et photos</legend>
+      <label>Une ligne par donnée, « Nom : valeur » (les lignes sans valeur sont ignorées)
+        <textarea name="specs" rows="9">Moteur : 
+Puissance : 
+Couple : 
+0-100 km/h : 
+Vitesse max : 
+Poids : 
+Boîte : </textarea></label>
+      <label>Photos (la première sert de couverture)<input name="photos" type="file" accept="image/*" multiple required></label>
+    </fieldset>
+    <button class="lc-cta-btn" type="submit">Publier la voiture</button>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+</div>
+<script src="admin.js"></script>
+</body>
+</html>
