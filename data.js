@@ -95,6 +95,7 @@ const cars = [
   C("ferrari-458","Ferrari 458 Italia","Noire (Nero) · Croisée en rassemblement",null,"#16161a","570 CH",
     "Le dernier grand V8 atmosphérique de Maranello, à 9 000 tr/min. Une référence pour toute une génération.","0-100 en 3.4s",false,
     [["Moteur","V8 atmosphérique à 90°"],["Puissance","570 ch"],["Couple","540 Nm"],["0-100 km/h","3.4 s"],["Vitesse max","324 km/h"],["Poids","1380 kg"],["Boîte","Double embrayage 7 rapports (DCT)"],["Année","2015"],["Prix","≈ 197 000 €"]]),
+  Object.assign(C("test-noir","Test","noir","moi","#0b4d10","1","1","1",false,[["Moteur","1"],["Puissance","1"],["Couple","1"],["0-100 km/h","1"],["Vitesse max","1"],["Poids","1"],["Boîte","1"]]), {photos:["test-noir.jpg"]}),
 ];
 
 const faqs = [
