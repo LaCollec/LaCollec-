@@ -1,0 +1,166 @@
+(() => {
+// À REMPLIR (Supabase → Settings → API). Clé "anon" / "publishable" uniquement, JAMAIS "secret".
+const URL_SB = 'https://nawranxtldryxqpdksxn.supabase.co/rest/v1/';
+const CLE = 'sb_publishable_7JZ2H0WCifisu7r627yQaA_EC8mNEFr';
+if (URL_SB.includes('TON-PROJET')) return;
+
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const el = (tag, html, cls) => Object.assign(document.createElement(tag), { innerHTML: html, className: cls || '' });
+let sb, user, admin = false;
+
+const lib = document.createElement('script');
+lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+lib.onload = start;
+document.head.append(lib);
+
+document.head.append(el('style', `
+.cp-open{border:0;cursor:pointer;position:fixed;right:16px;bottom:16px;z-index:60}
+.cp{margin:auto;width:min(94vw,520px);max-height:90vh;padding:22px;background:#16161a;color:#f2f0ea;border:1px solid #444;font:14px Inter,sans-serif}
+.cp::backdrop{background:rgba(4,4,5,.86)}
+.cp input,.cp textarea{display:block;width:100%;margin:6px 0;padding:10px;background:#0a0a0b;color:#f2f0ea;border:1px solid #444;font:inherit}
+.cp input[type=checkbox]{display:inline;width:auto}
+.cp h3{margin:20px 0 8px}.cp button{margin:6px 6px 0 0}
+.cp-row{border-top:1px solid #444;padding:10px 0}.cp-row img{height:60px;margin:6px 4px 0 0}
+.cp-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.cp-gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center}`));
+
+const dlg = el('dialog', '', 'cp');
+const open = el('button', 'Connexion', 'lc-cta-btn cp-open');
+document.body.append(dlg, open);
+const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent = t; };
+const photo = p => `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
+const check = ({ data, error }) => { if (error) throw error; return data; };
+
+async function start() {
+  sb = supabase.createClient(URL_SB, CLE);
+  open.onclick = () => { panel(); dlg.showModal(); };
+  await refresh();
+}
+
+async function refresh() {
+  user = (await sb.auth.getSession()).data.session?.user;
+  admin = user ? !!(await sb.rpc('is_admin')).data : false;
+  const all = check(await sb.from('vehicles').select('*').order('created_at'));
+  const waiting = admin ? all.filter(v => v.status === 'pending').length : 0;
+  open.textContent = !user ? 'Connexion' : admin ? `Admin (${waiting})` : 'Mon compte';
+  show(all.filter(v => v.status === 'approved'));
+  return all;
+}
+
+// Ajoute les véhicules validés à la suite des fiches existantes, avec le même design.
+function show(list) {
+  document.querySelectorAll('.cp-added').forEach(n => n.remove());
+  const grid = document.querySelector('.lc-grid');
+  const box = grid || document.querySelector('.lc-garage');
+  if (!box) return;
+  list.filter(v => grid || v.featured).forEach(v => {
+    const d = v.data, name = esc(d.nom);
+    const owner = d.owner ? ` · Propriétaire : <b>${esc(d.owner)}</b>` : '';
+    const card = el('div', `
+      <div class="lc-car-photo" style="--tint:#2a2a2e"><img src="${esc(photo(v.photos[0]))}" alt="${name}">
+        <div class="lc-car-badge">${esc(d.badge)}</div></div>
+      <div class="lc-car-body">
+        <div class="lc-car-name display">${name}</div>
+        <div class="lc-car-owner mono">${esc(d.couleur)}${owner}</div>
+        <div class="lc-car-desc">${esc(d.desc)}</div>
+        <div class="lc-car-stat">${esc(d.stat)}</div>
+        <button class="lc-car-btn">Fiche technique</button>
+      </div>`, 'lc-car cp-added');
+    const fiche = el('dialog', `
+      <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>${esc(d.badge)}</span></div>
+      <div class="lc-modal-head">
+        <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close">&times;</button></form>
+        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${owner}</div></div>
+      <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
+      <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
+        .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
+      'lc-modal cp-added');
+    card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
+    box.append(card);
+    document.body.append(fiche);
+  });
+}
+
+async function panel() {
+  if (!user) {
+    dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
+      <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required>
+      <button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
+      <p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
+  } else {
+    const all = await refresh();
+    const list = all.filter(v => admin || v.user_id === user.id);
+    const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+    dlg.innerHTML = `<h3>${admin ? 'Demandes et véhicules' : 'Mes véhicules'}</h3>
+      ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]} · ${esc(v.data.owner)}<br>
+        ${admin ? v.photos.map(p => `<img src="${esc(photo(p))}" alt="">`).join('') + `<br>${esc(v.data.couleur)} · ${esc(v.data.badge)} · ${esc(v.data.stat)}<br>${esc(v.data.desc)}<br><span style="white-space:pre-line">${esc(v.data.specs)}</span><br>
+          <button class="lc-car-btn" data-id="${v.id}" data-do="approved">Publier</button>
+          <button class="lc-car-btn" data-id="${v.id}" data-do="home">Publier + accueil</button>
+          <button class="lc-car-btn" data-id="${v.id}" data-do="rejected">Refuser</button>` : ''}
+        <button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || '<p>Rien pour le moment.</p>'}
+      <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
+      <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
+        <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40"><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
+        <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
+        <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
+        Photos (8 max) <input name="photos" type="file" accept="image/*" multiple required>
+        <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-close>Fermer</button>`;
+  }
+}
+
+// Réduit la photo et retire ses métadonnées (dont la position GPS).
+async function jpeg(file) {
+  const b = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(b.width, b.height));
+  const c = Object.assign(document.createElement('canvas'), { width: b.width * k, height: b.height * k });
+  c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+}
+
+dlg.addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, f = Object.fromEntries(new FormData(form)), button = e.submitter;
+  button.disabled = true;
+  try {
+    if (!user) {
+      const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
+      check(await sb.auth[auth]({ email: f.email, password: f.password }));
+      await refresh();
+    } else {
+      const files = [...form.elements.photos.files];
+      if (files.length > 8) throw new Error('8 photos maximum.');
+      say('Envoi…');
+      const photos = [];
+      for (const file of files) {
+        const path = `${user.id}/${crypto.randomUUID()}.jpg`;
+        check(await sb.storage.from('photos').upload(path, await jpeg(file), { contentType: 'image/jpeg' }));
+        photos.push(path);
+      }
+      delete f.photos;
+      check(await sb.from('vehicles').insert({ data: f, photos, status: admin ? 'approved' : 'pending' }));
+    }
+    await panel();
+    if (user && !admin) say('Ta demande est suivie dans « Mes véhicules ».');
+  } catch (err) { say(err.message); }
+  button.disabled = false;
+});
+
+dlg.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if ('close' in b.dataset) return dlg.close();
+  try {
+    if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
+    const { id, do: action } = b.dataset;
+    if (!action) return;
+    if (action === 'delete') {
+      if (b.textContent !== 'Confirmer') return void (b.textContent = 'Confirmer');
+      const [row] = check(await sb.from('vehicles').delete().eq('id', id).select());
+      if (row) await sb.storage.from('photos').remove(row.photos);
+    } else {
+      check(await sb.from('vehicles').update({ status: action === 'home' ? 'approved' : action, featured: action === 'home' }).eq('id', id));
+    }
+    await panel();
+  } catch (err) { say(err.message); }
+});
+})();
