@@ -1,6 +1,6 @@
 (() => {
 // À REMPLIR (Supabase → Settings → API). Clé "anon" / "publishable" uniquement, JAMAIS "secret".
-const URL_SB = 'https://nawranxtldryxqpdksxn.supabase.co/rest/v1/';
+const URL_SB = 'https://nawranxtldryxqpdksxn.supabase.co';
 const CLE = 'sb_publishable_7JZ2H0WCifisu7r627yQaA_EC8mNEFr';
 if (URL_SB.includes('TON-PROJET')) return;
 
