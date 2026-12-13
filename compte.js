@@ -139,6 +139,7 @@ function apply({ cle, data: d, masque }) {
     if (d.photos?.length) {
       card.dataset.ph = '1';
       card.querySelector('.lc-car-photo img')?.setAttribute('src', photo(d.photos[0]));
+      delete card.querySelector('.lc-car-photo').dataset.cover;
       fiche.querySelector('.lc-gallery')?.remove();
       fiche.querySelector('.cp-gal')?.remove();
       fiche.querySelector('.lc-modal-head').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
@@ -174,7 +175,7 @@ function editButtons(approved) {
   staticCards().forEach(({ card, id, fiche }) => add(card, () => {
     const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
     const imgs = fiche.querySelectorAll('.lc-gallery img, .cp-gal img');
-    const d = { keep: card.dataset.ph, photos: [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src'))
+    const d = { keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
         .map(x => x.startsWith(URL_SB) ? decodeURI(x.split('/public/photos/')[1]) : x), nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
       stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
@@ -216,8 +217,14 @@ const photosOf = card => {
 // Flèches pour faire défiler les photos directement sur la carte.
 function arrows() {
   document.querySelectorAll('.lc-car').forEach(card => {
-    const box = card.querySelector('.lc-car-photo'), list = photosOf(card);
+    const box = card.querySelector('.lc-car-photo'), img = box.querySelector('img');
+    if (!img) return;
+    // La photo de la carte reste la première, suivie de celles de la fiche.
+    box.dataset.cover ||= img.getAttribute('src');
+    const list = [...new Set([box.dataset.cover, ...photosOf(card)])];
+    box.photos = list;
     box.querySelectorAll('.cp-arrow, .cp-count').forEach(n => n.remove());
+    img.src = list[0];
     if (list.length < 2) return;
     let i = 0;
     const count = el('span', `1/${list.length}`, 'cp-count');
@@ -236,7 +243,6 @@ function arrows() {
       return b;
     };
     box.dataset.i = 0;
-    box.querySelector('img').src = list[0];
     box.append(step('‹', 'left', -1, 'Photo précédente'), step('›', 'right', 1, 'Photo suivante'), count);
   });
 }

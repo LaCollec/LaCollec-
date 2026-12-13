@@ -100,7 +100,7 @@ function share(card) {
 function viewer(card) {
   const box = card.querySelector('.lc-car-photo');
   let list = [...(fiche(card)?.querySelectorAll('.lc-gallery img, .cp-gal img') || [])].map(i => i.getAttribute('src'));
-  if (!list.length) list = [box.querySelector('img')?.getAttribute('src')].filter(Boolean);
+  list = box.photos || [...new Set([box.querySelector('img')?.getAttribute('src'), ...list])].filter(Boolean);
   if (!list.length) return;
   let i = +box.dataset.i || 0;
   const d = popup(`<div class="ot-zone"><img alt=""></div>
