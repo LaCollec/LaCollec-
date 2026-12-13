@@ -20,7 +20,7 @@ const bar = document.createElement('div');
 bar.className = 'ot';
 bar.innerHTML = `<input type="search" placeholder="Marque, modèle, propriétaire…" aria-label="Rechercher">
 <select aria-label="Trier"><option value="">Pertinence</option><option value="pd">Puissance décroissante</option>
-<option value="pc">Puissance croissante</option><option value="s">0-100 le plus rapide</option><option value="n">Nom (A à Z)</option></select>
+<option value="pc">Puissance croissante</option><option value="s">0-100 le plus rapide</option><option value="n">Nom (A à Z)</option><option value="l">Les plus aimées</option></select>
 <button class="lc-car-btn" disabled>Comparer (0/2)</button>`;
 grid.before(bar);
 const [search, sort, compare] = bar.children;
@@ -28,7 +28,24 @@ let picked = [], rank = 0;
 
 // Les valeurs inconnues vont à la fin.
 const by = (f, dir) => (a, b) => (isNaN(f(a)) - isNaN(f(b))) || dir * (f(a) - f(b)) || 0;
-const orders = { pd: by(power, -1), pc: by(power, 1), s: by(sprint, 1), n: (a, b) => name(a).localeCompare(name(b)), '': (a, b) => a.rank - b.rank };
+const orders = { l: (a, b) => (b.dataset.likes || 0) - (a.dataset.likes || 0), pd: by(power, -1), pc: by(power, 1), s: by(sprint, 1), n: (a, b) => name(a).localeCompare(name(b)), '': (a, b) => a.rank - b.rank };
+
+const keyOf = c => c.dataset.id || fiche(c)?.id;
+const owner = c => c.querySelector('.lc-car-owner b')?.textContent.trim() || '';
+const head = document.createElement('div');
+head.className = 'ot';
+bar.before(head);
+let opened = false;
+const hash = () => new URLSearchParams(location.hash.slice(1));
+
+async function share(card) {
+  const url = `${location.origin}${location.pathname}#v=${encodeURIComponent(keyOf(card))}`;
+  try {
+    if (navigator.share) return await navigator.share({ title: name(card), url });
+    await navigator.clipboard.writeText(url);
+    card.querySelector('.ot-share').textContent = 'Lien copié';
+  } catch (e) {}
+}
 
 function update() {
   observer.disconnect();
@@ -38,12 +55,30 @@ function update() {
     c.rank ??= rank++;
     if (!c.querySelector('.ot-cmp')) c.querySelector('.lc-car-body').insertAdjacentHTML('beforeend', '<label class="ot-cmp"><input type="checkbox"> Comparer</label>');
     const text = plain(name(c) + ' ' + c.querySelector('.lc-car-owner').textContent);
-    c.classList.toggle('cp-hors', !text.includes(q));
+    const who = hash().get('p');
+    c.classList.toggle('cp-hors', !text.includes(q) || (!!who && owner(c) !== who));
+    if (!c.querySelector('.ot-share')) {
+      const b = Object.assign(document.createElement('button'), { className: 'lc-car-btn ot-share', textContent: 'Partager' });
+      b.onclick = () => share(c);
+      c.querySelector('.lc-car-body').append(b);
+    }
+    const o = c.querySelector('.lc-car-owner b');
+    if (o) { o.style.cssText = 'cursor:pointer;text-decoration:underline'; o.title = 'Voir son garage'; o.tabIndex = 0; }
   });
   cards.sort(orders[sort.value]).forEach(c => grid.append(c));
   picked = picked.filter(c => c.isConnected);
   compare.textContent = `Comparer (${picked.length}/2)`;
   compare.disabled = picked.length !== 2;
+  const who = hash().get('p');
+  head.textContent = '';
+  if (who) {
+    const theirs = cards.filter(c => owner(c) === who && c.style.display !== 'none');
+    const total = theirs.reduce((s, c) => s + (power(c) || 0), 0);
+    head.innerHTML = '<h3></h3><a class="lc-back-link" href="#">Voir tout le garage</a>';
+    head.firstChild.textContent = `Le garage de ${who} · ${theirs.length} voiture(s) · ${total} ch cumulés`;
+  }
+  const wanted = !opened && cards.find(c => keyOf(c) === hash().get('v'));
+  if (wanted) { opened = true; wanted.scrollIntoView({ block: 'center' }); fiche(wanted)?.showModal(); }
   observer.observe(grid, { childList: true });
 }
 const observer = new MutationObserver(update);
@@ -57,6 +92,15 @@ grid.addEventListener('change', e => {
   if (picked.length > 2) picked.shift().querySelector('.ot-cmp input').checked = false;
   update();
 });
+
+const visit = e => {
+  const o = e.target.closest('.lc-car-owner b');
+  if (o) location.hash = new URLSearchParams({ p: o.textContent.trim() });
+};
+grid.addEventListener('click', visit);
+grid.addEventListener('keydown', e => { if (e.key === 'Enter') visit(e); });
+addEventListener('hashchange', update);
+document.addEventListener('cp-likes', update);
 
 compare.onclick = () => {
   const data = picked.map(c => Object.fromEntries(specs(c)));

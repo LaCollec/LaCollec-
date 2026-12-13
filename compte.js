@@ -6,7 +6,7 @@ if (URL_SB.includes('TON-PROJET')) return;
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const el = (tag, html, cls) => Object.assign(document.createElement(tag), { innerHTML: html, className: cls || '' });
-let sb, user, admin = false;
+let sb, user, admin = false, props = [], mine = [], totals = [];
 
 const lib = document.createElement('script');
 lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
@@ -47,7 +47,10 @@ async function refresh() {
   user = (await sb.auth.getSession()).data.session?.user;
   admin = user ? !!(await sb.rpc('is_admin')).data : false;
   const all = check(await sb.from('vehicles').select('*').order('created_at'));
-  const waiting = admin ? all.filter(v => v.status === 'pending').length : 0;
+  props = user ? (await sb.from('propositions').select('*')).data || [] : [];
+  mine = user ? ((await sb.from('likes').select('cle')).data || []).map(x => x.cle) : [];
+  totals = (await sb.rpc('total_likes')).data || [];
+  const waiting = admin ? all.filter(v => v.status === 'pending').length + props.length : 0;
   open.textContent = !user ? 'Connexion' : admin ? `Admin (${waiting})` : 'Mon compte';
   const approved = all.filter(v => v.status === 'approved');
   const modifs = (await sb.from('modifs').select('*')).data || [];
@@ -55,6 +58,7 @@ async function refresh() {
   modifs.forEach(apply);
   count(approved.length - modifs.filter(m => m.masque).length);
   editButtons(approved);
+  likeButtons();
   return all;
 }
 
@@ -164,6 +168,26 @@ function editButtons(approved) {
   });
 }
 
+function likeButtons() {
+  document.querySelectorAll('.lc-car').forEach(card => {
+    const id = card.dataset.id || card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
+    if (!id) return;
+    card.querySelector('.cp-like')?.remove();
+    const n = Number(totals.find(t => t.cle === id)?.n || 0), on = mine.includes(id);
+    const b = el('button', `${on ? '♥' : '♡'} J’aime (${n})`, 'lc-car-btn cp-like');
+    b.setAttribute('aria-pressed', on);
+    card.dataset.likes = n;
+    b.onclick = async () => {
+      if (!user) return open.click();
+      b.disabled = true;
+      await (on ? sb.from('likes').delete().eq('cle', id).eq('user_id', user.id) : sb.from('likes').insert({ cle: id }));
+      await refresh();
+    };
+    card.querySelector('.lc-car-body').append(b);
+  });
+  document.dispatchEvent(new Event('cp-likes'));
+}
+
 let save, shots, changed, limit;
 const thumbs = () => shots.map((p, i) => `<span><img src="${esc(photo(p))}" alt="" style="height:60px">
   <button type="button" class="lc-car-btn" data-cover="${i}">${i ? 'Couverture' : '★'}</button><button type="button" class="lc-car-btn" data-rm="${i}">✕</button></span>`).join(' ');
@@ -183,6 +207,16 @@ function edit(d, onSave, hidden, max = 15) {
   dlg.showModal();
 }
 
+function proposal(v) {
+  const p = props.find(x => x.vehicle_id === v.id);
+  if (!p) return '';
+  if (!admin) return '<p>Modification en attente de validation.</p>';
+  const d = p.data;
+  return `<p><b>Modification proposée :</b><br>${esc(d.nom)} · ${esc(d.couleur)} · ${esc(d.owner)} · ${esc(d.badge)} · ${esc(d.stat)}<br>${esc(d.desc)}<br>
+    <span style="white-space:pre-line">${esc(d.specs)}</span><br>${p.photos.map(x => `<img src="${esc(photo(x))}" alt="">`).join('')}<br>
+    <button class="lc-car-btn" data-prop="${v.id}" data-ok="1">Accepter</button><button class="lc-car-btn" data-prop="${v.id}">Refuser la modification</button></p>`;
+}
+
 async function panel() {
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
@@ -200,12 +234,14 @@ async function panel() {
           <button class="lc-car-btn" data-id="${v.id}" data-do="approved">Publier</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="home">Publier + accueil</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="rejected">Refuser</button>` : ''}
-        <button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || '<p>Rien pour le moment.</p>'}
+        ${!admin ? `<button class="lc-car-btn" data-mine="${v.id}">Modifier</button>` : ''}
+        ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || '<p>Rien pour le moment.</p>'}
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
         <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40"><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
         <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
+        <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
         Photos (8 max) <input name="photos" type="file" accept="image/*" multiple required>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
@@ -296,6 +332,19 @@ dlg.addEventListener('click', async e => {
       return location.reload();
     }
     if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
+    if (b.dataset.mine) {
+      const v = check(await sb.from('vehicles').select('*').eq('id', b.dataset.mine))[0];
+      const p = props.find(x => x.vehicle_id === v.id) || v;
+      return edit({ ...p.data, photos: p.photos }, ({ photos, ...data }) =>
+        sb.from('propositions').upsert({ vehicle_id: v.id, data, photos: photos || p.photos }), undefined, 8);
+    }
+    if (b.dataset.prop) {
+      const p = props.find(x => x.vehicle_id === b.dataset.prop);
+      if (b.dataset.ok) check(await sb.from('vehicles').update({ data: p.data, photos: p.photos }).eq('id', p.vehicle_id));
+      check(await sb.from('propositions').delete().eq('vehicle_id', p.vehicle_id));
+      await refresh();
+      return panel();
+    }
     const { id, do: action } = b.dataset;
     if (!action) return;
     if (action === 'delete') {
