@@ -16,6 +16,7 @@ document.head.append(lib);
 document.head.append(el('style', `
 .cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
 .cp-open:hover{transform:translateY(-2px)}
+.lc-modal .lc-modal-close{color:#0a0a0b;background:#f2f0ea;width:30px;height:30px;border-radius:50%;line-height:30px}
 .cp-new{position:absolute;top:12px;left:12px;background:#f2f0ea;color:#0a0a0b;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
 .cp-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;cursor:pointer;z-index:2}
 .cp-count{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:3px 7px}
