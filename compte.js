@@ -42,7 +42,12 @@ async function refresh() {
   const all = check(await sb.from('vehicles').select('*').order('created_at'));
   const waiting = admin ? all.filter(v => v.status === 'pending').length : 0;
   open.textContent = !user ? 'Connexion' : admin ? `Admin (${waiting})` : 'Mon compte';
-  show(all.filter(v => v.status === 'approved'));
+  const approved = all.filter(v => v.status === 'approved');
+  const modifs = (await sb.from('modifs').select('*')).data || [];
+  show(approved);
+  modifs.forEach(apply);
+  count(approved.length - modifs.filter(m => m.masque).length);
+  editButtons(approved);
   return all;
 }
 
@@ -74,10 +79,87 @@ function show(list) {
       <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
         .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
       'lc-modal cp-added');
+    card.dataset.id = v.id;
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
     box.append(card);
     document.body.append(fiche);
   });
+}
+
+const text = (root, sel) => root?.querySelector(sel)?.textContent.trim() || '';
+const staticCards = () => [...document.querySelectorAll('.lc-car:not(.cp-added)')].map(card => {
+  const id = card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
+  return { card, id, fiche: id && document.getElementById(id) };
+}).filter(c => c.fiche);
+
+// Applique à une fiche d'origine les modifications enregistrées.
+function apply({ cle, data: d, masque }) {
+  staticCards().filter(c => c.id === cle).forEach(({ card, fiche }) => {
+    card.style.display = masque ? 'none' : '';
+    card.dataset.masque = masque ? '1' : '';
+    const set = (root, sel, v) => { const n = root.querySelector(sel); if (n) n.textContent = v; };
+    set(card, '.lc-car-name', d.nom); set(fiche, '.lc-modal-name', d.nom);
+    set(card, '.lc-car-badge', d.badge); set(fiche, '.lc-modal-band span:last-child', d.badge);
+    set(card, '.lc-car-desc', d.desc); set(card, '.lc-car-stat', d.stat);
+    for (const [root, sel, sep] of [[card, '.lc-car-owner', ' · '], [fiche, '.lc-modal-owner', ' — ']]) {
+      const n = root.querySelector(sel);
+      if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '');
+    }
+    const specs = fiche.querySelector('.lc-modal-specs');
+    if (specs) specs.innerHTML = String(d.specs || '').split('\n').map(l => l.split(':')).filter(s => s[1]?.trim())
+      .map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k.trim())}</span><span>${esc(r.join(':').trim())}</span></div>`).join('');
+  });
+}
+
+// Met à jour le nombre de voitures affiché, à partir du nombre écrit dans la page.
+const counters = [];
+function count(delta) {
+  if (!counters.length) document.querySelectorAll('.lc-page-head p, .lc-garage-head p, .lc-cta-btn, .lc-stat-num').forEach(n => {
+    const isStat = n.matches('.lc-stat-num') && /^Voitures$/i.test(n.nextElementSibling?.textContent.trim());
+    if (isStat || /\d+ voitures/.test(n.textContent)) counters.push([n, n.textContent]);
+  });
+  counters.forEach(([n, base]) => n.textContent = base.replace(/\d+/, x => +x + delta));
+}
+
+function editButtons(approved) {
+  document.querySelectorAll('.cp-edit').forEach(b => b.remove());
+  if (!admin) return;
+  const add = (card, run) => {
+    const b = el('button', 'Modifier', 'lc-car-btn cp-edit');
+    b.onclick = run;
+    card.querySelector('.lc-car-body').append(b);
+  };
+  document.querySelectorAll('.lc-car.cp-added').forEach(card => {
+    const v = approved.find(x => x.id === card.dataset.id);
+    add(card, () => edit(v.data, d => sb.from('vehicles').update({ data: d }).eq('id', v.id)));
+  });
+  staticCards().forEach(({ card, id, fiche }) => add(card, () => {
+    const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
+    const d = { nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
+      stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
+      specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
+    edit(d, (data, masque) => sb.from('modifs').upsert({ cle: id, data, masque }), card.dataset.masque === '1');
+  }));
+  // Les fiches masquées restent visibles (estompées) pour l'admin, afin de pouvoir les réafficher.
+  staticCards().forEach(({ card }) => {
+    const hidden = card.dataset.masque === '1';
+    if (hidden) { card.style.display = ''; card.style.opacity = '.35'; } else card.style.opacity = '';
+  });
+}
+
+let save;
+function edit(d, onSave, hidden) {
+  save = onSave;
+  const input = (name, label) => `${label}<input name="${name}" value="${esc(d[name])}">`;
+  dlg.innerHTML = `<h3>Modifier la fiche</h3><form class="cp-edit-form">
+    ${input('nom', 'Modèle')}${input('couleur', 'Couleur · année')}${input('owner', 'Propriétaire')}
+    ${input('badge', 'Badge')}${input('stat', 'Chiffre clé')}
+    Description<textarea name="desc" rows="3">${esc(d.desc)}</textarea>
+    Fiche technique<textarea name="specs" rows="9">${esc(d.specs)}</textarea>
+    ${hidden === undefined ? '' : `<label><input type="checkbox" name="masque" ${hidden ? 'checked' : ''}> Masquer cette voiture aux visiteurs</label><br>`}
+    <button class="lc-car-btn">Enregistrer</button></form>
+    <p class="cp-msg"></p><button class="lc-car-btn" data-close>Annuler</button>`;
+  dlg.showModal();
 }
 
 async function panel() {
@@ -121,6 +203,14 @@ dlg.addEventListener('submit', async e => {
   e.preventDefault();
   const form = e.target, f = Object.fromEntries(new FormData(form)), button = e.submitter;
   button.disabled = true;
+  if (form.classList.contains('cp-edit-form')) {
+    const { masque, ...data } = f;
+    const { error } = await save(data, !!masque);
+    if (!error) return location.reload();
+    say(error.message);
+    button.disabled = false;
+    return;
+  }
   try {
     if (!user) {
       const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
