@@ -14,7 +14,8 @@ lib.onload = start;
 document.head.append(lib);
 
 document.head.append(el('style', `
-.cp-open{border:0;cursor:pointer;position:fixed;right:16px;bottom:16px;z-index:60}
+.cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
+.cp-open:hover{transform:translateY(-2px)}
 .cp{margin:auto;width:min(94vw,520px);max-height:90vh;padding:22px;background:#16161a;color:#f2f0ea;border:1px solid #444;font:14px Inter,sans-serif}
 .cp::backdrop{background:rgba(4,4,5,.86)}
 .cp input,.cp textarea{display:block;width:100%;margin:6px 0;padding:10px;background:#0a0a0b;color:#f2f0ea;border:1px solid #444;font:inherit}
