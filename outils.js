@@ -17,6 +17,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>.cp-hors{display:none!impo
 .ot-zone{height:calc(100dvh - 130px);overflow:auto;margin-top:8px}
 .ot-zone img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 .ot-zone img.zoom{width:220%;height:auto;cursor:zoom-out}
+.sh{margin:auto;width:min(92vw,380px);max-height:94dvh;padding:0;overflow:auto;background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f;border-radius:4px;text-align:center}
+.sh::backdrop,.ot-dlg::backdrop{background:rgba(4,4,5,.86);backdrop-filter:blur(4px)}
+.sh form{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid rgba(242,240,234,.12)}
+.sh-logo{font:20px Anton,sans-serif}.sh-logo b{color:#ff5a1f;font-weight:400}
+.sh-close{background:none;border:0;color:#f2f0ea;font-size:26px;cursor:pointer}
+.sh-body{padding:20px 22px 24px}
+.sh-eyebrow{font:11px 'JetBrains Mono',monospace;letter-spacing:.3em;color:#ff5a1f}
+.sh h3{font:400 26px/1.2 Anton,sans-serif;text-transform:uppercase;margin:8px 0 18px}
+.sh-qr{background:#fff;padding:8px;width:min(100%,240px);margin:auto;border-radius:2px}.sh-qr img{display:block;width:100%}
+.sh-hint{font:11px 'JetBrains Mono',monospace;color:#8b8b90;margin:10px 0 18px}
+.sh-main,.sh-second{display:block;width:100%;box-sizing:border-box;padding:14px;margin-top:10px;border-radius:2px;font:700 13px 'JetBrains Mono',monospace;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.sh-main{background:#ff5a1f;color:#0a0a0b;border:1px solid #ff5a1f}
+.sh-second{color:#f2f0ea;border:1px solid #f2f0ea}
 .ot-cmp{color:#8b8b90;font-size:12px;cursor:pointer}
 .ot-dlg{margin:auto;width:min(96vw,640px);max-height:90vh;padding:20px;background:#f2f0ea;color:#0a0a0b;font:13px 'JetBrains Mono',monospace}
 .ot-dlg table{width:100%;border-collapse:collapse;table-layout:fixed}.ot-dlg td,.ot-dlg th{padding:8px 4px;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}</style>`);
@@ -61,8 +74,18 @@ function share(card) {
   const url = `${location.origin}${location.pathname}#v=${encodeURIComponent(keyOf(card))}`;
   let code = '';
   if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); code = q.createDataURL(8, 32); }
-  const d = popup(`<h3></h3>${code ? `<img src="${code}" alt="QR code de la fiche" style="width:100%;max-width:320px"><p><a class="ot-dl" href="${code}">Télécharger le QR code</a></p>` : ''}
-    <button class="lc-car-btn ot-send" style="color:inherit;border-color:currentColor">Envoyer le lien</button>`, 'ot-dlg');
+  const d = popup(`<div class="sh-body">
+    <div class="sh-eyebrow">PARTAGER LA FICHE</div>
+    <h3></h3>
+    ${code ? `<div class="sh-qr"><img src="${code}" alt="QR code de la fiche"></div><p class="sh-hint">Scanne pour voir la fiche</p>` : ''}
+    <button class="sh-main ot-send">Envoyer le lien</button>
+    ${code ? `<a class="sh-second ot-dl" href="${code}">Télécharger le QR code</a>` : ''}</div>`, 'sh');
+  d.querySelector('form').insertAdjacentHTML('afterbegin', `<span class="sh-logo">LA <b>COLLEC'</b></span>`);
+  const close = d.querySelector('form button');
+  close.className = 'sh-close';
+  close.removeAttribute('style');
+  close.textContent = '×';
+  close.setAttribute('aria-label', 'Fermer');
   d.querySelector('h3').textContent = name(card);
   const dl = d.querySelector('.ot-dl');
   if (dl) dl.download = `qr-${plain(name(card)).replace(/[^a-z0-9]+/g, '-')}.gif`;
