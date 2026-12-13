@@ -27,11 +27,17 @@ const dlg = el('dialog', '', 'cp');
 const open = el('button', 'Connexion', 'lc-cta-btn cp-open');
 document.body.append(dlg, open);
 const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent = t; };
-const photo = p => `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
+const photo = p => p.startsWith('img/') ? p : `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
 async function start() {
   sb = supabase.createClient(URL_SB, CLE);
+  sb.auth.onAuthStateChange(event => {
+    if (event !== 'PASSWORD_RECOVERY') return;
+    dlg.innerHTML = `<h3>Nouveau mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" required>
+      <button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
+    if (!dlg.open) dlg.showModal();
+  });
   open.onclick = () => { panel(); dlg.showModal(); };
   await refresh();
 }
@@ -81,6 +87,7 @@ function show(list) {
       'lc-modal cp-added');
     card.dataset.id = v.id;
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
+    card.fiche = fiche;
     box.append(card);
     document.body.append(fiche);
   });
@@ -104,6 +111,13 @@ function apply({ cle, data: d, masque }) {
     for (const [root, sel, sep] of [[card, '.lc-car-owner', ' · '], [fiche, '.lc-modal-owner', ' — ']]) {
       const n = root.querySelector(sel);
       if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '');
+    }
+    if (d.photos?.length) {
+      card.dataset.ph = '1';
+      card.querySelector('.lc-car-photo img')?.setAttribute('src', photo(d.photos[0]));
+      fiche.querySelector('.lc-gallery')?.remove();
+      fiche.querySelector('.cp-gal')?.remove();
+      fiche.querySelector('.lc-modal-head').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
     }
     const specs = fiche.querySelector('.lc-modal-specs');
     if (specs) specs.innerHTML = String(d.specs || '').split('\n').map(l => l.split(':')).filter(s => s[1]?.trim())
@@ -131,11 +145,13 @@ function editButtons(approved) {
   };
   document.querySelectorAll('.lc-car.cp-added').forEach(card => {
     const v = approved.find(x => x.id === card.dataset.id);
-    add(card, () => edit(v.data, d => sb.from('vehicles').update({ data: d }).eq('id', v.id)));
+    add(card, () => edit({ ...v.data, photos: v.photos }, ({ photos, ...data }) => sb.from('vehicles').update(photos ? { data, photos } : { data }).eq('id', v.id), undefined, 8));
   });
   staticCards().forEach(({ card, id, fiche }) => add(card, () => {
     const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
-    const d = { nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
+    const imgs = fiche.querySelectorAll('.lc-gallery img, .cp-gal img');
+    const d = { keep: card.dataset.ph, photos: [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src'))
+        .map(x => x.startsWith(URL_SB) ? decodeURI(x.split('/public/photos/')[1]) : x), nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
       stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
     edit(d, (data, masque) => sb.from('modifs').upsert({ cle: id, data, masque }), card.dataset.masque === '1');
@@ -147,15 +163,19 @@ function editButtons(approved) {
   });
 }
 
-let save;
-function edit(d, onSave, hidden) {
+let save, shots, changed, limit;
+const thumbs = () => shots.map((p, i) => `<span><img src="${esc(photo(p))}" alt="" style="height:60px">
+  <button type="button" class="lc-car-btn" data-cover="${i}">${i ? 'Couverture' : '★'}</button><button type="button" class="lc-car-btn" data-rm="${i}">✕</button></span>`).join(' ');
+function edit(d, onSave, hidden, max = 15) {
   save = onSave;
+  shots = [...d.photos]; changed = !!d.keep; limit = max;
   const input = (name, label) => `${label}<input name="${name}" value="${esc(d[name])}">`;
   dlg.innerHTML = `<h3>Modifier la fiche</h3><form class="cp-edit-form">
     ${input('nom', 'Modèle')}${input('couleur', 'Couleur · année')}${input('owner', 'Propriétaire')}
     ${input('badge', 'Badge')}${input('stat', 'Chiffre clé')}
     Description<textarea name="desc" rows="3">${esc(d.desc)}</textarea>
     Fiche technique<textarea name="specs" rows="9">${esc(d.specs)}</textarea>
+    <div class="cp-thumbs">${thumbs()}</div>Ajouter des photos <input type="file" name="more" accept="image/*" multiple>
     ${hidden === undefined ? '' : `<label><input type="checkbox" name="masque" ${hidden ? 'checked' : ''}> Masquer cette voiture aux visiteurs</label><br>`}
     <button class="lc-car-btn">Enregistrer</button></form>
     <p class="cp-msg"></p><button class="lc-car-btn" data-close>Annuler</button>`;
@@ -167,7 +187,8 @@ async function panel() {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
       <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required>
       <button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-forgot>Mot de passe oublié</button><button class="lc-car-btn" data-close>Fermer</button>
+      <p><a href="confidentialite.html" style="color:#ff5a1f">Comment mes données sont utilisées</a></p>`;
   } else {
     const all = await refresh();
     const list = all.filter(v => admin || v.user_id === user.id);
@@ -186,7 +207,7 @@ async function panel() {
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         Photos (8 max) <input name="photos" type="file" accept="image/*" multiple required>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
 }
 
@@ -199,20 +220,37 @@ async function jpeg(file) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
 }
 
+async function upload(files) {
+  const paths = [];
+  for (const file of files) {
+    const path = `${user.id}/${crypto.randomUUID()}.jpg`;
+    check(await sb.storage.from('photos').upload(path, await jpeg(file), { contentType: 'image/jpeg' }));
+    paths.push(path);
+  }
+  return paths;
+}
+
 dlg.addEventListener('submit', async e => {
   e.preventDefault();
   const form = e.target, f = Object.fromEntries(new FormData(form)), button = e.submitter;
   button.disabled = true;
   if (form.classList.contains('cp-edit-form')) {
-    const { masque, ...data } = f;
-    const { error } = await save(data, !!masque);
-    if (!error) return location.reload();
-    say(error.message);
-    button.disabled = false;
-    return;
+    try {
+      const { masque, more, ...data } = f;
+      const files = [...form.elements.more.files];
+      if (shots.length + files.length > limit) throw new Error(`${limit} photos maximum.`);
+      say('Enregistrement…');
+      const added = await upload(files);
+      if (changed || added.length) data.photos = [...shots, ...added];
+      check(await save(data, !!masque));
+      return location.reload();
+    } catch (err) { say(err.message); button.disabled = false; return; }
   }
   try {
-    if (!user) {
+    if (form.classList.contains('cp-pass')) {
+      check(await sb.auth.updateUser({ password: f.password }));
+      say('Mot de passe modifié.');
+    } else if (!user) {
       const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
       check(await sb.auth[auth]({ email: f.email, password: f.password }));
       await refresh();
@@ -220,17 +258,12 @@ dlg.addEventListener('submit', async e => {
       const files = [...form.elements.photos.files];
       if (files.length > 8) throw new Error('8 photos maximum.');
       say('Envoi…');
-      const photos = [];
-      for (const file of files) {
-        const path = `${user.id}/${crypto.randomUUID()}.jpg`;
-        check(await sb.storage.from('photos').upload(path, await jpeg(file), { contentType: 'image/jpeg' }));
-        photos.push(path);
-      }
+      const photos = await upload(files);
       delete f.photos;
       check(await sb.from('vehicles').insert({ data: f, photos, status: admin ? 'approved' : 'pending' }));
     }
-    await panel();
-    if (user && !admin) say('Ta demande est suivie dans « Mes véhicules ».');
+    if (!form.classList.contains('cp-pass')) await panel();
+    if (user && !admin && !form.classList.contains('cp-pass')) say('Ta demande est suivie dans « Mes véhicules ».');
   } catch (err) { say(err.message); }
   button.disabled = false;
 });
@@ -240,6 +273,27 @@ dlg.addEventListener('click', async e => {
   if (!b) return;
   if ('close' in b.dataset) return dlg.close();
   try {
+    const { cover, rm } = b.dataset;
+    if (cover !== undefined || rm !== undefined) {
+      if (cover !== undefined) shots.unshift(...shots.splice(+cover, 1));
+      else if (shots.length > 1) shots.splice(+rm, 1);
+      changed = true;
+      return void (dlg.querySelector('.cp-thumbs').innerHTML = thumbs());
+    }
+    if ('forgot' in b.dataset) {
+      const email = dlg.querySelector('[name=email]').value;
+      if (!email) return say('Saisis d’abord ton e-mail.');
+      check(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+      return say('Si un compte existe, un e-mail a été envoyé.');
+    }
+    if ('erase' in b.dataset) {
+      if (b.textContent !== 'Confirmer la suppression') return void (b.textContent = 'Confirmer la suppression');
+      const files = check(await sb.storage.from('photos').list(user.id, { limit: 1000 }));
+      if (files.length) check(await sb.storage.from('photos').remove(files.map(x => `${user.id}/${x.name}`)));
+      check(await sb.rpc('delete_me'));
+      await sb.auth.signOut({ scope: 'local' });
+      return location.reload();
+    }
     if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
     const { id, do: action } = b.dataset;
     if (!action) return;
