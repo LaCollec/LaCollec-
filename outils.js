@@ -31,8 +31,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>.cp-hors{display:none!impo
 .sh-main{background:#ff5a1f;color:#0a0a0b;border:1px solid #ff5a1f}
 .sh-second{color:#f2f0ea;border:1px solid #f2f0ea}
 .ot-cmp{color:#8b8b90;font-size:12px;cursor:pointer}
-.ot-dlg{margin:auto;width:min(96vw,640px);max-height:90vh;padding:20px;background:#f2f0ea;color:#0a0a0b;font:13px 'JetBrains Mono',monospace}
-.ot-dlg table{width:100%;border-collapse:collapse;table-layout:fixed}.ot-dlg td,.ot-dlg th{padding:8px 4px;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}</style>`);
+.ot-dlg{margin:auto;width:min(96vw,680px);max-height:90dvh;padding:0 20px 20px;overflow:auto;background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f;border-radius:4px;font:13px 'JetBrains Mono',monospace}
+.ot-dlg form{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid rgba(242,240,234,.12)}
+.ot-dlg table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ot-dlg td,.ot-dlg th{padding:10px 6px;border-bottom:1px solid rgba(242,240,234,.12);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.ot-dlg th{font:400 19px/1.2 Anton,sans-serif;text-transform:uppercase;color:#ff5a1f;padding-top:18px}
+.ot-dlg td:first-child{color:#8b8b90}</style>`);
 
 const bar = document.createElement('div');
 bar.className = 'ot';
@@ -187,7 +191,7 @@ compare.onclick = () => {
     const tr = table.insertRow();
     row.forEach(v => tr.appendChild(document.createElement(i ? 'td' : 'th')).textContent = v);
   });
-  d.innerHTML = '<form method="dialog"><button class="lc-car-btn" style="color:#0a0a0b;border-color:#0a0a0b">Fermer</button></form>';
+  d.innerHTML = '<form method="dialog"><span class="sh-logo">LA <b>COLLEC\'</b></span><button class="sh-close" aria-label="Fermer">×</button></form>';
   d.append(table);
   d.onclose = () => d.remove();
   document.body.append(d);
