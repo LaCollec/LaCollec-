@@ -16,7 +16,15 @@ document.head.append(lib);
 document.head.append(el('style', `
 .cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
 .cp-open:hover{transform:translateY(-2px)}
-.lc-modal .lc-modal-close{color:#0a0a0b;background:#f2f0ea;width:30px;height:30px;border-radius:50%;line-height:30px}
+dialog.lc-modal{background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f}
+dialog.lc-modal::backdrop{background:rgba(4,4,5,.86);backdrop-filter:blur(4px)}
+dialog.lc-modal .lc-modal-band{background:#16161a;color:#ff5a1f;border-bottom:1px solid rgba(242,240,234,.12);letter-spacing:.2em}
+dialog.lc-modal .lc-modal-head{border-bottom:1px solid rgba(242,240,234,.12);padding-right:56px}
+dialog.lc-modal .lc-modal-close{color:#f2f0ea;font-size:28px}
+dialog.lc-modal .lc-modal-close:hover{color:#ff5a1f}
+dialog.lc-modal .lc-modal-owner,dialog.lc-modal .lc-spec-row span:first-child,dialog.lc-modal .lc-modal-stamp,dialog.lc-modal .lc-modal-section-label{color:#8b8b90}
+dialog.lc-modal .lc-modal-owner b,dialog.lc-modal .lc-spec-row span:last-child{color:#f2f0ea}
+dialog.lc-modal .lc-spec-row{border-bottom-color:rgba(242,240,234,.12)}
 .cp-new{position:absolute;top:12px;left:12px;background:#f2f0ea;color:#0a0a0b;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
 .cp-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;cursor:pointer;z-index:2}
 .cp-count{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:3px 7px}
@@ -24,7 +32,13 @@ document.head.append(el('style', `
 .cp::backdrop{background:rgba(4,4,5,.86)}
 .cp input,.cp textarea{display:block;width:100%;margin:6px 0;padding:10px;background:#0a0a0b;color:#f2f0ea;border:1px solid #444;font:inherit}
 .cp input[type=checkbox]{display:inline;width:auto}
-.cp h3{margin:20px 0 8px}.cp button{margin:6px 6px 0 0}
+.cp h3{font:400 24px/1.2 Anton,sans-serif;text-transform:uppercase;margin:20px 0 12px}.cp button{margin:6px 6px 0 0}
+.cp{border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f;border-radius:4px}
+.cp::before{content:"LA COLLEC'";display:block;font:20px Anton,sans-serif;padding-bottom:10px;border-bottom:1px solid rgba(242,240,234,.12)}
+.cp::backdrop{backdrop-filter:blur(4px)}
+.cp input:focus,.cp textarea:focus{outline:1px solid #ff5a1f}
+.cp input[type=file]{font-size:12px}.cp input[type=checkbox]{accent-color:#ff5a1f}
+.cp form .lc-car-btn:not([type=button]):not([value=up]){display:block;width:100%;margin-top:12px;background:#ff5a1f;border-color:#ff5a1f;color:#0a0a0b;font-weight:700}
 .cp-row{border-top:1px solid #444;padding:10px 0}.cp-row img{height:60px;margin:6px 4px 0 0}
 .cp-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.cp-gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center}`));
 
