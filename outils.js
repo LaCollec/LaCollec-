@@ -12,6 +12,11 @@ const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 document.head.insertAdjacentHTML('beforeend', `<style>.cp-hors{display:none!important}
 .ot{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:20px 32px 0}
 .ot input,.ot select{background:#16161a;color:#f2f0ea;border:1px solid #444;padding:11px;font:14px Inter,sans-serif;min-width:220px}
+.lc-grid .lc-car-photo{cursor:zoom-in}
+.ot-full{margin:auto;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:0;padding:12px;background:#000;color:#f2f0ea;text-align:center}
+.ot-zone{height:calc(100dvh - 130px);overflow:auto;margin-top:8px}
+.ot-zone img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+.ot-zone img.zoom{width:220%;height:auto;cursor:zoom-out}
 .ot-cmp{color:#8b8b90;font-size:12px;cursor:pointer}
 .ot-dlg{margin:auto;width:min(96vw,640px);max-height:90vh;padding:20px;background:#f2f0ea;color:#0a0a0b;font:13px 'JetBrains Mono',monospace}
 .ot-dlg table{width:100%;border-collapse:collapse;table-layout:fixed}.ot-dlg td,.ot-dlg th{padding:8px 4px;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}</style>`);
@@ -38,12 +43,56 @@ bar.before(head);
 let opened = false;
 const hash = () => new URLSearchParams(location.hash.slice(1));
 
-async function share(card) {
+const qr = document.createElement('script');
+qr.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+document.head.append(qr);
+
+function popup(html, cls) {
+  const d = document.createElement('dialog');
+  d.className = cls;
+  d.innerHTML = '<form method="dialog"><button class="lc-car-btn" style="color:inherit;border-color:currentColor">Fermer</button></form>' + html;
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+
+function share(card) {
   const url = `${location.origin}${location.pathname}#v=${encodeURIComponent(keyOf(card))}`;
+  let code = '';
+  if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(url); q.make(); code = q.createDataURL(8, 32); }
+  const d = popup(`<h3></h3>${code ? `<img src="${code}" alt="QR code de la fiche" style="width:100%;max-width:320px"><p><a class="ot-dl" href="${code}">Télécharger le QR code</a></p>` : ''}
+    <button class="lc-car-btn ot-send" style="color:inherit;border-color:currentColor">Envoyer le lien</button>`, 'ot-dlg');
+  d.querySelector('h3').textContent = name(card);
+  const dl = d.querySelector('.ot-dl');
+  if (dl) dl.download = `qr-${plain(name(card)).replace(/[^a-z0-9]+/g, '-')}.gif`;
+  d.querySelector('.ot-send').onclick = e => send(card, url, e.target);
+}
+
+// Photo en plein écran, avec zoom au clic.
+function viewer(card) {
+  const box = card.querySelector('.lc-car-photo');
+  let list = [...(fiche(card)?.querySelectorAll('.lc-gallery img, .cp-gal img') || [])].map(i => i.getAttribute('src'));
+  if (!list.length) list = [box.querySelector('img')?.getAttribute('src')].filter(Boolean);
+  if (!list.length) return;
+  let i = +box.dataset.i || 0;
+  const d = popup(`<div class="ot-zone"><img alt=""></div>
+    <p><button class="lc-car-btn" data-d="-1">‹ Précédente</button> <button class="lc-car-btn" data-d="1">Suivante ›</button></p>`, 'ot-full');
+  const img = d.querySelector('img');
+  const show = () => { img.src = list[i]; img.className = ''; };
+  img.onclick = () => img.classList.toggle('zoom');
+  d.querySelectorAll('[data-d]').forEach(b => {
+    b.hidden = list.length < 2;
+    b.onclick = () => { i = (i + +b.dataset.d + list.length) % list.length; show(); };
+  });
+  show();
+}
+
+async function send(card, url, button) {
   try {
     if (navigator.share) return await navigator.share({ title: name(card), url });
     await navigator.clipboard.writeText(url);
-    card.querySelector('.ot-share').textContent = 'Lien copié';
+    button.textContent = 'Lien copié';
   } catch (e) {}
 }
 
@@ -98,6 +147,9 @@ const visit = e => {
   if (o) location.hash = new URLSearchParams({ p: o.textContent.trim() });
 };
 grid.addEventListener('click', visit);
+grid.addEventListener('click', e => {
+  if (e.target.closest('.lc-car-photo') && !e.target.closest('.cp-arrow')) viewer(e.target.closest('.lc-car'));
+});
 grid.addEventListener('keydown', e => { if (e.key === 'Enter') visit(e); });
 addEventListener('hashchange', update);
 document.addEventListener('cp-likes', update);

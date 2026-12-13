@@ -16,6 +16,9 @@ document.head.append(lib);
 document.head.append(el('style', `
 .cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-new{position:absolute;top:12px;left:12px;background:#f2f0ea;color:#0a0a0b;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
+.cp-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;cursor:pointer;z-index:2}
+.cp-count{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:3px 7px}
 .cp{margin:auto;width:min(94vw,520px);max-height:90vh;padding:22px;background:#16161a;color:#f2f0ea;border:1px solid #444;font:14px Inter,sans-serif}
 .cp::backdrop{background:rgba(4,4,5,.86)}
 .cp input,.cp textarea{display:block;width:100%;margin:6px 0;padding:10px;background:#0a0a0b;color:#f2f0ea;border:1px solid #444;font:inherit}
@@ -59,6 +62,7 @@ async function refresh() {
   count(approved.length - modifs.filter(m => m.masque).length);
   editButtons(approved);
   likeButtons();
+  arrows();
   return all;
 }
 
@@ -73,7 +77,7 @@ function show(list) {
     const owner = d.owner ? ` · Propriétaire : <b>${esc(d.owner)}</b>` : '';
     const card = el('div', `
       <div class="lc-car-photo" style="--tint:#2a2a2e"><img src="${esc(photo(v.photos[0]))}" alt="${name}">
-        <div class="lc-car-badge">${esc(d.badge)}</div></div>
+        <div class="lc-car-badge">${esc(d.badge)}</div>${Date.now() - new Date(v.created_at) < 21 * 864e5 ? '<span class="cp-new">Nouveau</span>' : ''}</div>
       <div class="lc-car-body">
         <div class="lc-car-name display">${name}</div>
         <div class="lc-car-owner mono">${esc(d.couleur)}${owner}</div>
@@ -188,6 +192,51 @@ function likeButtons() {
   document.dispatchEvent(new Event('cp-likes'));
 }
 
+const photosOf = card => {
+  const id = card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
+  const imgs = (card.fiche || document.getElementById(id))?.querySelectorAll('.lc-gallery img, .cp-gal img') || [];
+  return [...imgs].map(i => i.getAttribute('src'));
+};
+
+// Flèches pour faire défiler les photos directement sur la carte.
+function arrows() {
+  document.querySelectorAll('.lc-car').forEach(card => {
+    const box = card.querySelector('.lc-car-photo'), list = photosOf(card);
+    box.querySelectorAll('.cp-arrow, .cp-count').forEach(n => n.remove());
+    if (list.length < 2) return;
+    let i = 0;
+    const count = el('span', `1/${list.length}`, 'cp-count');
+    const step = (label, side, dir, aria) => {
+      const b = el('button', label, 'cp-arrow');
+      b.type = 'button';
+      b.style[side] = '8px';
+      b.setAttribute('aria-label', aria);
+      b.onclick = e => {
+        e.stopPropagation();
+        i = (i + dir + list.length) % list.length;
+        box.querySelector('img').src = list[i];
+        box.dataset.i = i;
+        count.textContent = `${i + 1}/${list.length}`;
+      };
+      return b;
+    };
+    box.dataset.i = 0;
+    box.querySelector('img').src = list[0];
+    box.append(step('‹', 'left', -1, 'Photo précédente'), step('›', 'right', 1, 'Photo suivante'), count);
+  });
+}
+
+// Copie des données de Supabase dans un fichier (les photos y figurent sous forme de chemins).
+async function backup() {
+  const data = {};
+  for (const table of ['vehicles', 'modifs', 'propositions']) data[table] = check(await sb.from(table).select('*'));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `lacollec-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 let save, shots, changed, limit;
 const thumbs = () => shots.map((p, i) => `<span><img src="${esc(photo(p))}" alt="" style="height:60px">
   <button type="button" class="lc-car-btn" data-cover="${i}">${i ? 'Couverture' : '★'}</button><button type="button" class="lc-car-btn" data-rm="${i}">✕</button></span>`).join(' ');
@@ -244,7 +293,7 @@ async function panel() {
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
         Photos (8 max) <input name="photos" type="file" accept="image/*" multiple required>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
 }
 
@@ -331,6 +380,7 @@ dlg.addEventListener('click', async e => {
       await sb.auth.signOut({ scope: 'local' });
       return location.reload();
     }
+    if ('backup' in b.dataset) return await backup();
     if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
     if (b.dataset.mine) {
       const v = check(await sb.from('vehicles').select('*').eq('id', b.dataset.mine))[0];
