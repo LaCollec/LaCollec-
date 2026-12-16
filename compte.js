@@ -6,6 +6,16 @@ if (URL_SB.includes('TON-PROJET')) return;
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const el = (tag, html, cls) => Object.assign(document.createElement(tag), { innerHTML: html, className: cls || '' });
+// Instagram des propriétaires (pseudo en minuscules → profil).
+const INSTA = {
+  'bryan_4rs_trophy': 'https://www.instagram.com/bryan_4rs_trophy/',
+  'jerome_4rs': 'https://www.instagram.com/jerome_4rs/',
+  'john_dark_srt': 'https://www.instagram.com/john_dark_srt/',
+  'willlaxx': 'https://www.instagram.com/willlaxx/',
+  'enzoo_e60': 'https://www.instagram.com/enzoo_e60/',
+  'mat_c4rst': 'https://www.instagram.com/mat_c4rst/',
+  'enz0.sz56': 'https://www.instagram.com/enz0.sz56/'
+};
 let sb, user, admin = false, props = [], mine = [], totals = [];
 
 const lib = document.createElement('script');
@@ -16,6 +26,9 @@ document.head.append(lib);
 document.head.append(el('style', `
 .cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
 .cp-open:hover{transform:translateY(-2px)}
+dialog.lc-modal .lc-modal-owner a{color:#ff5a1f;text-decoration:underline}
+dialog.lc-modal .lc-modal-owner a b{color:inherit}
+dialog.lc-modal .lc-gallery .lc-gallery-track{cursor:default}
 dialog.lc-modal{background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f}
 dialog.lc-modal::backdrop{background:rgba(4,4,5,.86);backdrop-filter:blur(4px)}
 dialog.lc-modal .lc-modal-band{background:#16161a;color:#ff5a1f;border-bottom:1px solid rgba(242,240,234,.12);letter-spacing:.2em}
@@ -76,6 +89,8 @@ async function refresh() {
   modifs.forEach(apply);
   count(approved.length - modifs.filter(m => m.masque).length);
   editButtons(approved);
+  fichePhotos();
+  socials();
   likeButtons();
   arrows();
   return all;
@@ -102,10 +117,10 @@ function show(list) {
       </div>`, 'lc-car cp-added');
     const fiche = el('dialog', `
       <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>${esc(d.badge)}</span></div>
+      <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
       <div class="lc-modal-head">
         <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close">&times;</button></form>
         <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${owner}</div></div>
-      <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
       <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
         .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
       'lc-modal cp-added');
@@ -142,7 +157,7 @@ function apply({ cle, data: d, masque }) {
       delete card.querySelector('.lc-car-photo').dataset.cover;
       fiche.querySelector('.lc-gallery')?.remove();
       fiche.querySelector('.cp-gal')?.remove();
-      fiche.querySelector('.lc-modal-head').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
+      fiche.querySelector('.lc-modal-band').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
     }
     const specs = fiche.querySelector('.lc-modal-specs');
     if (specs) specs.innerHTML = String(d.specs || '').split('\n').map(l => l.split(':')).filter(s => s[1]?.trim())
@@ -206,6 +221,33 @@ function likeButtons() {
     card.querySelector('.lc-car-body').append(b);
   });
   document.dispatchEvent(new Event('cp-likes'));
+}
+
+// Les fiches sans galerie reçoivent la photo de la carte, au même endroit et dans le même style.
+function fichePhotos() {
+  document.querySelectorAll('.lc-car:not(.cp-added)').forEach(card => {
+    const fiche = card.querySelector('[onclick]') && document.getElementById(card.querySelector('[onclick]').getAttribute('onclick').match(/modal-[\w-]+/)?.[0]);
+    const img = card.querySelector('.lc-car-photo img');
+    if (!fiche || !img || fiche.querySelector('.lc-gallery, .cp-gal')) return;
+    const box = card.querySelector('.lc-car-photo');
+    const alt = esc(img.getAttribute('alt') || '');
+    fiche.querySelector('.lc-modal-band').after(el('div',
+      `<div class="lc-gallery-track"><img loading="lazy" src="${esc(box.dataset.cover || img.getAttribute('src'))}" alt="${alt}"></div>`, 'lc-gallery'));
+  });
+}
+
+function socials() {
+  document.querySelectorAll('.lc-modal-owner b').forEach(b => {
+    const url = INSTA[b.textContent.trim().toLowerCase()];
+    if (!url || b.parentElement.tagName === 'A') return;
+    const a = el('a', '');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = 'Voir son Instagram';
+    b.replaceWith(a);
+    a.append(b);
+  });
 }
 
 const photosOf = card => {
