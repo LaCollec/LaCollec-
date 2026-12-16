@@ -16,6 +16,7 @@ const INSTA = {
   'mat_c4rst': 'https://www.instagram.com/mat_c4rst/',
   'enz0.sz56': 'https://www.instagram.com/enz0.sz56/'
 };
+const insta = t => String(t || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)?@?([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/)?.[1] || '';
 let sb, user, admin = false, props = [], mine = [], totals = [];
 
 const lib = document.createElement('script');
@@ -26,6 +27,7 @@ document.head.append(lib);
 document.head.append(el('style', `
 .cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-solo{position:relative;width:100%;aspect-ratio:4/3;background:#0a0a0b;overflow:hidden}.cp-solo img{display:block;width:100%;height:100%;object-fit:cover}
 dialog.lc-modal .lc-modal-owner a{color:#ff5a1f;text-decoration:underline}
 dialog.lc-modal .lc-modal-owner a b{color:inherit}
 dialog.lc-modal .lc-gallery .lc-gallery-track{cursor:default}
@@ -105,6 +107,8 @@ function show(list) {
   list.filter(v => grid || v.featured).forEach(v => {
     const d = v.data, name = esc(d.nom);
     const owner = d.owner ? ` · Propriétaire : <b>${esc(d.owner)}</b>` : '';
+    const ig = /^[A-Za-z0-9._]{1,30}$/.test(d.insta || '') ? `href="https://www.instagram.com/${d.insta}/" target="_blank" rel="noopener noreferrer" title="Voir son Instagram"` : '';
+    const ownerFiche = !ig ? owner : d.owner ? ` — Propriétaire : <a ${ig}><b>${esc(d.owner)}</b></a>` : ` — <a ${ig}><b>Instagram</b></a>`;
     const card = el('div', `
       <div class="lc-car-photo" style="--tint:#2a2a2e"><img src="${esc(photo(v.photos[0]))}" alt="${name}">
         <div class="lc-car-badge">${esc(d.badge)}</div>${Date.now() - new Date(v.created_at) < 21 * 864e5 ? '<span class="cp-new">Nouveau</span>' : ''}</div>
@@ -120,7 +124,7 @@ function show(list) {
       <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
       <div class="lc-modal-head">
         <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close">&times;</button></form>
-        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${owner}</div></div>
+        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${ownerFiche}</div></div>
       <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
         .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
       'lc-modal cp-added');
@@ -156,9 +160,12 @@ function apply({ cle, data: d, masque }) {
       card.querySelector('.lc-car-photo img')?.setAttribute('src', photo(d.photos[0]));
       delete card.querySelector('.lc-car-photo').dataset.cover;
       fiche.querySelector('.lc-gallery')?.remove();
+      fiche.querySelector('.cp-solo')?.remove();
       fiche.querySelector('.cp-gal')?.remove();
       fiche.querySelector('.lc-modal-band').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
     }
+    const ig = fiche.querySelector('.lc-modal-owner');
+    if (ig) ig.dataset.insta = /^[A-Za-z0-9._]{1,30}$/.test(d.insta || '') ? d.insta : '';
     const specs = fiche.querySelector('.lc-modal-specs');
     if (specs) specs.innerHTML = String(d.specs || '').split('\n').map(l => l.split(':')).filter(s => s[1]?.trim())
       .map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k.trim())}</span><span>${esc(r.join(':').trim())}</span></div>`).join('');
@@ -190,7 +197,8 @@ function editButtons(approved) {
   staticCards().forEach(({ card, id, fiche }) => add(card, () => {
     const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
     const imgs = fiche.querySelectorAll('.lc-gallery img, .cp-gal img');
-    const d = { keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
+    const pseudo = (card.fiche?.querySelector('.lc-modal-owner')?.dataset.insta) || (INSTA[owner.trim().toLowerCase()] || '').split('/')[3] || '';
+    const d = { insta: pseudo, keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
         .map(x => x.startsWith(URL_SB) ? decodeURI(x.split('/public/photos/')[1]) : x), nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
       stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
@@ -228,17 +236,18 @@ function fichePhotos() {
   document.querySelectorAll('.lc-car:not(.cp-added)').forEach(card => {
     const fiche = card.querySelector('[onclick]') && document.getElementById(card.querySelector('[onclick]').getAttribute('onclick').match(/modal-[\w-]+/)?.[0]);
     const img = card.querySelector('.lc-car-photo img');
-    if (!fiche || !img || fiche.querySelector('.lc-gallery, .cp-gal')) return;
+    if (!fiche || !img || fiche.querySelector('.lc-gallery, .cp-gal, .cp-solo')) return;
     const box = card.querySelector('.lc-car-photo');
     const alt = esc(img.getAttribute('alt') || '');
     fiche.querySelector('.lc-modal-band').after(el('div',
-      `<div class="lc-gallery-track"><img loading="lazy" src="${esc(box.dataset.cover || img.getAttribute('src'))}" alt="${alt}"></div>`, 'lc-gallery'));
+      `<img loading="lazy" src="${esc(box.dataset.cover || img.getAttribute('src'))}" alt="${alt}">`, 'cp-solo'));
   });
 }
 
 function socials() {
   document.querySelectorAll('.lc-modal-owner b').forEach(b => {
-    const url = INSTA[b.textContent.trim().toLowerCase()];
+    const own = b.parentElement.dataset.insta;
+    const url = own ? `https://www.instagram.com/${own}/` : INSTA[b.textContent.trim().toLowerCase()];
     if (!url || b.parentElement.tagName === 'A') return;
     const a = el('a', '');
     a.href = url;
@@ -252,7 +261,7 @@ function socials() {
 
 const photosOf = card => {
   const id = card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
-  const imgs = (card.fiche || document.getElementById(id))?.querySelectorAll('.lc-gallery img, .cp-gal img') || [];
+  const imgs = (card.fiche || document.getElementById(id))?.querySelectorAll('.lc-gallery img, .cp-gal img, .cp-solo img') || [];
   return [...imgs].map(i => i.getAttribute('src'));
 };
 
@@ -310,6 +319,7 @@ function edit(d, onSave, hidden, max = 15) {
   dlg.innerHTML = `<h3>Modifier la fiche</h3><form class="cp-edit-form">
     ${input('nom', 'Modèle')}${input('couleur', 'Couleur · année')}${input('owner', 'Propriétaire')}
     ${input('badge', 'Badge')}${input('stat', 'Chiffre clé')}
+    ${input('insta', 'Instagram (pseudo ou lien, vide = aucun)')}
     Description<textarea name="desc" rows="3">${esc(d.desc)}</textarea>
     Fiche technique<textarea name="specs" rows="9">${esc(d.specs)}</textarea>
     <div class="cp-thumbs">${thumbs()}</div>Ajouter des photos <input type="file" name="more" accept="image/*" multiple>
@@ -350,7 +360,9 @@ async function panel() {
         ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || '<p>Rien pour le moment.</p>'}
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
-        <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40"><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
+        <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40">
+        <label><input type="checkbox" name="insta_on"> Afficher mon Instagram sur la fiche</label>
+        <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" hidden><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
         <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
@@ -386,6 +398,8 @@ dlg.addEventListener('submit', async e => {
   if (form.classList.contains('cp-edit-form')) {
     try {
       const { masque, more, ...data } = f;
+      data.insta = insta(f.insta);
+      if (f.insta.trim() && !data.insta) throw new Error('Pseudo ou lien Instagram invalide.');
       const files = [...form.elements.more.files];
       if (shots.length + files.length > limit) throw new Error(`${limit} photos maximum.`);
       say('Enregistrement…');
@@ -409,12 +423,25 @@ dlg.addEventListener('submit', async e => {
       say('Envoi…');
       const photos = await upload(files);
       delete f.photos;
+      if (f.insta_on) {
+        f.insta = insta(f.insta);
+        if (!f.insta) throw new Error('Pseudo ou lien Instagram invalide.');
+      } else delete f.insta;
+      delete f.insta_on;
       check(await sb.from('vehicles').insert({ data: f, photos, status: admin ? 'approved' : 'pending' }));
     }
     if (!form.classList.contains('cp-pass')) await panel();
     if (user && !admin && !form.classList.contains('cp-pass')) say('Ta demande est suivie dans « Mes véhicules ».');
   } catch (err) { say(err.message); }
   button.disabled = false;
+});
+
+dlg.addEventListener('change', e => {
+  if (e.target.name === 'insta_on') {
+    const field = e.target.form.elements.insta;
+    field.hidden = !e.target.checked;
+    field.required = e.target.checked;
+  }
 });
 
 dlg.addEventListener('click', async e => {

@@ -99,7 +99,7 @@ function share(card) {
 // Photo en plein écran, avec zoom au clic.
 function viewer(card) {
   const box = card.querySelector('.lc-car-photo');
-  let list = [...(fiche(card)?.querySelectorAll('.lc-gallery img, .cp-gal img') || [])].map(i => i.getAttribute('src'));
+  let list = [...(fiche(card)?.querySelectorAll('.lc-gallery img, .cp-gal img, .cp-solo img') || [])].map(i => i.getAttribute('src'));
   list = box.photos || [...new Set([box.querySelector('img')?.getAttribute('src'), ...list])].filter(Boolean);
   if (!list.length) return;
   let i = +box.dataset.i || 0;
