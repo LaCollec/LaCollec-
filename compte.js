@@ -22,6 +22,7 @@ let sb, user, admin = false, props = [], mine = [], totals = [];
 const lib = document.createElement('script');
 lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 lib.onload = start;
+lib.onerror = () => down();
 document.head.append(lib);
 
 document.head.append(el('style', `
@@ -64,6 +65,15 @@ const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent 
 const photo = p => p.startsWith('img/') ? p : `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
+// Si le service ne répond pas (projet en pause, hors ligne…), on prévient au lieu de ne rien afficher.
+function down() {
+  open.textContent = 'Connexion indisponible';
+  open.onclick = () => {
+    dlg.innerHTML = '<h3>Connexion indisponible</h3><p>Les comptes ne répondent pas pour le moment. La visite du site reste possible : réessaie un peu plus tard.</p><button class="lc-car-btn" data-close>Fermer</button>';
+    dlg.showModal();
+  };
+}
+
 async function start() {
   sb = supabase.createClient(URL_SB, CLE);
   sb.auth.onAuthStateChange(event => {
@@ -73,7 +83,8 @@ async function start() {
     if (!dlg.open) dlg.showModal();
   });
   open.onclick = () => { panel(); dlg.showModal(); };
-  await refresh();
+  document.getElementById('joinAccount')?.addEventListener('click', e => { e.preventDefault(); open.click(); });
+  try { await refresh(); } catch (err) { down(); }
 }
 
 async function refresh() {
@@ -421,6 +432,10 @@ dlg.addEventListener('submit', async e => {
       const files = [...form.elements.photos.files];
       if (files.length > 8) throw new Error('8 photos maximum.');
       say('Envoi…');
+      if (!admin) {
+        const { count } = await sb.from('vehicles').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending');
+        if (count >= 3) throw new Error('Tu as déjà 3 demandes en attente : attends leur validation.');
+      }
       const photos = await upload(files);
       delete f.photos;
       if (f.insta_on) {
