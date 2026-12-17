@@ -5,6 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+let ann = { texte: '', actif: false };
 let comptes = [], vehicles = [], signals = [], tab = 'comptes', f = { q: '', status: '', user: '' };
 
 async function load() {
@@ -15,6 +16,7 @@ async function load() {
   if (!session) return void (msg.textContent = 'Connecte-toi avec ton compte admin (bouton en haut à droite).');
   if (!(await sb.rpc('is_admin')).data) return void (msg.textContent = 'Accès réservé.');
   msg.textContent = oldSave ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
+  ann = (await sb.from('annonce').select('*').eq('id', 1)).data?.[0] || ann;
   const [a, b, c] = await Promise.all([
     sb.rpc('admin_comptes'),
     sb.from('vehicles').select('*').order('created_at', { ascending: false }),
@@ -35,9 +37,9 @@ const run = async (job, ok) => { const { error } = await job; if (error) return 
 function render() {
   app.textContent = '';
   const open = signals.filter(s => !s.traite).length;
-  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`]]
+  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['annonce', 'Annonce']]
     .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } }))));
-  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : reports());
+  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : reports());
 }
 
 function table(head, rows) {
@@ -72,6 +74,7 @@ function cars() {
   const tools = h('div', { className: 'tools' },
     h('input', { type: 'search', placeholder: 'Rechercher (modèle, pseudo, e-mail)', value: f.q, oninput: e => { f.q = e.target.value; const pos = e.target.selectionStart; render(); const i = app.querySelector('input'); i.focus(); i.setSelectionRange(pos, pos); } }),
     h('select', { onchange: e => { f.status = e.target.value; render(); } }, ...[['', 'Tous les statuts'], ...Object.entries(label)].map(([v, t]) => h('option', { value: v, textContent: t, selected: f.status === v }))));
+  tools.append(h('button', { textContent: 'Exporter en tableur', onclick: () => window.LC_CSV?.() }));
   if (f.user) tools.append(h('button', { textContent: `Compte : ${email(f.user)} ✕`, onclick: () => { f.user = ''; render(); } }));
   const rows = list.map(v => h('tr', {},
     h('td', {}, h('img', { src: photo(v.photos[0]), alt: '' })),
@@ -88,6 +91,17 @@ function cars() {
         run(SB().from('vehicles').delete().eq('id', v.id));
       } }))));
   return h('div', {}, tools, table(['', 'Modèle', 'Pseudo', 'Compte', 'Date', 'État', ''], rows));
+}
+
+function announcement() {
+  const text = h('textarea', { rows: 3, maxLength: 200, value: ann.texte, placeholder: 'Ex. : Rassemblement samedi à Vannes' });
+  text.style.cssText = 'width:100%;max-width:560px;background:var(--surface);color:var(--ivory);border:1px solid var(--line);padding:10px;font:inherit';
+  const on = h('input', { type: 'checkbox', checked: ann.actif });
+  on.style.minWidth = '0';
+  return h('div', {}, h('p', { textContent: 'Le bandeau s’affiche en haut du site. S’il est désactivé ou vide, il n’y a rien du tout.' }), text,
+    h('p', {}, h('label', {}, on, ' Afficher le bandeau')),
+    h('button', { textContent: 'Enregistrer', onclick: () => run(SB().from('annonce').update({ texte: text.value.trim(), actif: on.checked && !!text.value.trim() }).eq('id', 1)) }),
+    h('button', { textContent: 'Retirer le bandeau', onclick: () => run(SB().from('annonce').update({ texte: '', actif: false }).eq('id', 1)) }));
 }
 
 function reports() {

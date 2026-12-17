@@ -124,6 +124,17 @@ async function send(card, url, button) {
   } catch (e) {}
 }
 
+// Affichage par paquets de 20 voitures ; tout s'affiche pour la vue d'un propriétaire ou une fiche partagée.
+const PAGE = 20;
+let shown = PAGE;
+const more = Object.assign(document.createElement('button'), { className: 'lc-car-btn' });
+const moreBox = document.createElement('div');
+moreBox.className = 'ot';
+moreBox.style.paddingBottom = '60px';
+moreBox.append(more);
+grid.after(moreBox);
+more.onclick = () => { shown += PAGE; update(); };
+
 function update() {
   observer.disconnect();
   const q = plain(search.value.trim());
@@ -144,6 +155,15 @@ function update() {
     if (o) { o.style.cssText = 'cursor:pointer;text-decoration:underline'; o.title = 'Voir son garage'; o.tabIndex = 0; }
   });
   cards.sort(orders[sort.value]).forEach(c => grid.append(c));
+  if (hash().get('v') && !opened) shown = Infinity;
+  const all = !!(hash().get('p') || hash().get('m')) || shown === Infinity;
+  let seen = 0, left = 0;
+  cards.forEach(c => {
+    if (c.classList.contains('cp-hors')) return;
+    if (!all && ++seen > shown) { c.classList.add('cp-hors'); left++; }
+  });
+  moreBox.hidden = !left;
+  more.textContent = `Afficher plus (${left} restantes)`;
   picked = picked.filter(c => c.isConnected);
   compare.textContent = `Comparer (${picked.length}/2)`;
   compare.disabled = picked.length !== 2;
@@ -163,7 +183,7 @@ function update() {
   observer.observe(grid, { childList: true });
 }
 const observer = new MutationObserver(update);
-search.oninput = sort.onchange = update;
+search.oninput = sort.onchange = () => { shown = PAGE; update(); };
 
 grid.addEventListener('change', e => {
   if (!e.target.closest('.ot-cmp')) return;

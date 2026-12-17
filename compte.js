@@ -23,6 +23,56 @@ const readSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey())
 const saveSeen = s => { try { localStorage.setItem(seenKey(), JSON.stringify(s)); } catch (e) {} };
 const sigs = list => Object.fromEntries(list.map(v => [v.id, `${v.status}|${JSON.stringify([v.data, v.photos]).length}|${props.some(p => p.vehicle_id === v.id) ? 1 : 0}`]));
 let news = new Set();
+// Anti-robots (Cloudflare Turnstile) : laisse vide tant que tu ne l'as pas configuré.
+const TURNSTILE = '';
+let captchaToken = '', profile = null;
+const STATUTS = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+function renderCaptcha() {
+  const box = dlg.querySelector('.cp-captcha');
+  if (!TURNSTILE || !box) return;
+  const go = () => window.turnstile ? window.turnstile.render(box, { sitekey: TURNSTILE, theme: 'dark',
+    callback: t => captchaToken = t, 'expired-callback': () => captchaToken = '' }) : setTimeout(go, 200);
+  if (!document.getElementById('cf-turnstile')) {
+    const s = document.createElement('script');
+    s.id = 'cf-turnstile';
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    document.head.append(s);
+  }
+  captchaToken = '';
+  go();
+}
+const needCaptcha = () => { if (TURNSTILE && !captchaToken) throw new Error('Coche la case de vérification.'); };
+
+async function exportCsv() {
+  const rows = check(await sb.from('vehicles').select('*').order('created_at', { ascending: false }));
+  const comptes = (await sb.rpc('admin_comptes')).data || [];
+  const mail = id => comptes.find(c => c.user_id === id)?.email || '';
+  const cell = t => { let s = String(t ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+  const table = [['Statut', 'Accueil', 'Modèle', 'Couleur / année', 'Propriétaire', 'Instagram', 'Badge', 'Chiffre clé', 'Description', 'Compte', 'Ajoutée le', 'Photos']]
+    .concat(rows.map(v => [STATUTS[v.status], v.featured ? 'oui' : '', v.data.nom, v.data.couleur, v.data.owner, v.data.insta, v.data.badge, v.data.stat, v.data.desc, mail(v.user_id), new Date(v.created_at).toLocaleDateString('fr-FR'), v.photos.length]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + table.map(r => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `lacollec-voitures-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+window.LC_CSV = () => exportCsv().catch(e => alert(e.message));
+
+// Bandeau d'annonce : n'existe dans la page que s'il y a un texte actif.
+async function banner() {
+  const a = (await sb.from('annonce').select('*').eq('id', 1)).data?.[0];
+  document.querySelector('.cp-annonce')?.remove();
+  if (!a?.actif || !a.texte?.trim()) return;
+  try { if (sessionStorage.getItem('lc_annonce') === a.texte) return; } catch (e) {}
+  const b = el('div', '', 'cp-annonce');
+  b.append(a.texte.trim());
+  const x = el('button', '×');
+  x.setAttribute('aria-label', 'Fermer l’annonce');
+  x.onclick = () => { try { sessionStorage.setItem('lc_annonce', a.texte); } catch (e) {} b.remove(); };
+  b.append(x);
+  document.body.prepend(b);
+}
+
 let allVeh = [];
 const likesOf = id => Number(totals.find(t => t.cle === id)?.n || 0);
 const lastBackup = () => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } };
@@ -54,6 +104,8 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-annonce{position:relative;background:#ff5a1f;color:#0a0a0b;text-align:center;padding:10px 44px;font:700 13px 'JetBrains Mono',monospace}
+.cp-annonce button{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:0;color:#0a0a0b;font-size:20px;cursor:pointer}
 .cp-open{position:relative}.cp-open.cp-fixed{position:fixed}
 .cp-open.cp-dot::after{content:'';position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #0a0a0b}
 .cp-pick{display:inline-block;margin:6px 8px 6px 0;vertical-align:top}.cp-pick img{display:block;height:70px}.cp-pick b{display:block;color:#ff5a1f;font-size:11px}.cp-pick .lc-car-btn{padding:4px 8px;margin:4px 2px 0 0}
@@ -120,7 +172,7 @@ async function start() {
   });
   open.onclick = () => { panel(); dlg.showModal(); };
   document.getElementById('joinAccount')?.addEventListener('click', e => { e.preventDefault(); open.click(); });
-  try { await refresh(); } catch (err) { down(); }
+  try { await refresh(); banner(); } catch (err) { down(); }
 }
 
 async function refresh() {
@@ -141,6 +193,7 @@ async function refresh() {
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   allVeh = all;
+  profile = user ? (await sb.from('profils').select('*').eq('user_id', user.id)).data?.[0] || null : null;
   const approved = all.filter(v => v.status === 'approved');
   const modifs = (await sb.from('modifs').select('*')).data || [];
   show(approved);
@@ -427,15 +480,16 @@ async function panel() {
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
       <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required>
-      <button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
+      <div class="cp-captcha"></div><button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-forgot>Mot de passe oublié</button><button class="lc-car-btn" data-close>Fermer</button>
       <p><a href="confidentialite.html" style="color:#ff5a1f">Comment mes données sont utilisées</a></p>`;
+    renderCaptcha();
   } else {
     const all = await refresh();
     const list = all.filter(v => admin || v.user_id === user.id);
     const fresh = new Set(news);
     if (!admin) { saveSeen(sigs(list)); news = new Set(); open.classList.remove('cp-dot'); open.title = ''; }
-    const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+    const label = STATUTS;
     dlg.innerHTML = `${admin ? backupNotice() : ''}<h3>${admin ? 'Demandes et véhicules' : 'Mes véhicules'}</h3>
       ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]}${admin ? '' : ` · ♥ ${likesOf(v.id)}`}${fresh.has(v.id) ? ' <span style="color:#ff5a1f">● mis à jour</span>' : ''} · ${esc(v.data.owner)}<br>
         ${admin ? v.photos.map(p => `<img src="${esc(photo(p))}" alt="">`).join('') + `<br>${esc(v.data.couleur)} · ${esc(v.data.badge)} · ${esc(v.data.stat)}<br>${esc(v.data.desc)}<br><span style="white-space:pre-line">${esc(v.data.specs)}</span><br>
@@ -445,18 +499,19 @@ async function panel() {
         ${!admin ? `<button class="lc-car-btn" data-mine="${v.id}">Modifier</button>` : ''}
         ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || (admin ? '<p>Rien pour le moment.</p>' : guide)}
       ${admin ? '' : favorites()}
+      <h3>Mon profil</h3><form class="cp-profile"><input name="pseudo" placeholder="Mon pseudo" maxlength="40" value="${esc(profile?.pseudo)}"><input name="insta" placeholder="Mon Instagram (pseudo ou lien)" maxlength="120" value="${esc(profile?.insta)}"><button class="lc-car-btn">Enregistrer mon profil</button></form><p class="cp-profile-msg"></p>
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
-        <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40">
-        <label><input type="checkbox" name="insta_on"> Afficher mon Instagram sur la fiche</label>
-        <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" hidden><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
+        <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40" value="${esc(profile?.pseudo)}">
+        <label><input type="checkbox" name="insta_on" ${profile?.insta ? 'checked' : ''}> Afficher mon Instagram sur la fiche</label>
+        <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" value="${esc(profile?.insta)}" ${profile?.insta ? 'required' : 'hidden'}><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
         <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
         Photos (8 max, la première sert de couverture) <input name="photos" type="file" accept="image/*" multiple>
         <div class="cp-picks"></div>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><button class="lc-car-btn" data-csv>Exporter en tableur</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
 }
 
@@ -510,6 +565,15 @@ dlg.addEventListener('submit', async e => {
     } catch (err) { say(msg(err)); button.disabled = false; return; }
   }
   try {
+    if (form.classList.contains('cp-profile')) {
+      const ig = insta(f.insta);
+      if (f.insta.trim() && !ig) throw new Error('Pseudo ou lien Instagram invalide.');
+      check(await sb.from('profils').upsert({ user_id: user.id, pseudo: f.pseudo.trim(), insta: ig }));
+      await refresh();
+      await panel();
+      dlg.querySelector('.cp-profile-msg').textContent = 'Profil enregistré : il pré-remplira tes prochaines fiches.';
+      return;
+    }
     if (form.classList.contains('cp-signal')) {
       check(await sb.from('signalements').insert({ cle: form.dataset.key, motif: f.motif, detail: String(f.detail || '').slice(0, 400) }));
       form.remove();
@@ -520,7 +584,8 @@ dlg.addEventListener('submit', async e => {
       say('Mot de passe modifié.');
     } else if (!user) {
       const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
-      check(await sb.auth[auth]({ email: f.email, password: f.password }));
+      needCaptcha();
+      check(await sb.auth[auth]({ email: f.email, password: f.password, options: TURNSTILE ? { captchaToken } : undefined }));
       await refresh();
     } else {
       const files = picks;
@@ -543,6 +608,7 @@ dlg.addEventListener('submit', async e => {
     if (!form.classList.contains('cp-pass')) await panel();
     if (user && !admin && !form.classList.contains('cp-pass')) say('Ta demande est suivie dans « Mes véhicules ».');
   } catch (err) { say(msg(err)); }
+  if (TURNSTILE && !user) { captchaToken = ''; window.turnstile?.reset(); }
   button.disabled = false;
 });
 
@@ -582,7 +648,8 @@ dlg.addEventListener('click', async e => {
     if ('forgot' in b.dataset) {
       const email = dlg.querySelector('[name=email]').value;
       if (!email) return say('Saisis d’abord ton e-mail.');
-      check(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+      needCaptcha();
+      check(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken: TURNSTILE ? captchaToken : undefined }));
       return say('Si un compte existe, un e-mail a été envoyé.');
     }
     if ('erase' in b.dataset) {
@@ -594,6 +661,7 @@ dlg.addEventListener('click', async e => {
       return location.reload();
     }
     if ('backup' in b.dataset) { await backup(); return panel(); }
+    if ('csv' in b.dataset) return await exportCsv();
     if ('back' in b.dataset) return panel();
     if ('pass' in b.dataset) {
       dlg.innerHTML = '<h3>Changer mon mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" required><button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-back>Retour</button>';
