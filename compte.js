@@ -29,6 +29,8 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-pick{display:inline-block;margin:6px 8px 6px 0;vertical-align:top}.cp-pick img{display:block;height:70px}.cp-pick b{display:block;color:#ff5a1f;font-size:11px}.cp-pick .lc-car-btn{padding:4px 8px;margin:4px 2px 0 0}
+.cp-report{display:block;margin:0 22px 20px;background:none;border:0;color:#8b8b90;font:11px 'JetBrains Mono',monospace;text-decoration:underline;cursor:pointer}
 .lc-nav.cp-nav .lc-links{margin-left:auto;margin-right:28px}
 .cp-solo{position:relative;width:100%;aspect-ratio:4/3;background:#0a0a0b;overflow:hidden}.cp-solo img{display:block;width:100%;height:100%;object-fit:cover}
 dialog.lc-modal .lc-modal-owner a{color:#ff5a1f;text-decoration:underline}
@@ -66,6 +68,7 @@ document.body.append(dlg);
 // Le bouton se place dans la barre du haut ; à défaut, il reste en bas à droite.
 const nav = document.querySelector('.lc-nav');
 if (nav) { nav.classList.add('cp-nav'); nav.append(open); } else { open.classList.add('cp-fixed'); document.body.append(open); }
+const msg = err => /row-level security|violates/i.test(err.message) ? 'Action impossible avec ce compte.' : err.message;
 const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent = t; };
 const photo = p => p.startsWith('img/') ? p : `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
@@ -81,6 +84,7 @@ function down() {
 
 async function start() {
   sb = supabase.createClient(URL_SB, CLE);
+  window.LC_SB = sb;
   sb.auth.onAuthStateChange(event => {
     if (event !== 'PASSWORD_RECOVERY') return;
     dlg.innerHTML = `<h3>Nouveau mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" required>
@@ -110,7 +114,9 @@ async function refresh() {
   fichePhotos();
   socials();
   likeButtons();
+  signalButtons();
   arrows();
+  document.dispatchEvent(new Event('cp-session'));
   return all;
 }
 
@@ -146,6 +152,7 @@ function show(list) {
       'lc-modal cp-added');
     card.dataset.id = v.id;
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
+    fiche.dataset.key = v.id;
     card.fiche = fiche;
     box.append(card);
     document.body.append(fiche);
@@ -260,6 +267,27 @@ function fichePhotos() {
   });
 }
 
+// Signalement d'une fiche (photo problématique, retrait demandé…).
+function signalButtons() {
+  document.querySelectorAll('dialog.lc-modal').forEach(f => {
+    const key = f.dataset.key || f.id;
+    if (!key || f.querySelector('.cp-report')) return;
+    const b = el('button', 'Signaler cette fiche', 'cp-report');
+    b.type = 'button';
+    b.onclick = () => user ? reportForm(key) : (dlg.innerHTML = '<h3>Signaler</h3><p>Connecte-toi pour signaler une fiche.</p><button class="lc-car-btn" data-close>Fermer</button>', dlg.showModal());
+    f.append(b);
+  });
+}
+
+function reportForm(key) {
+  dlg.innerHTML = `<h3>Signaler cette fiche</h3><form class="cp-signal" data-key="${esc(key)}">
+    <select name="motif" style="width:100%;padding:10px;background:#0a0a0b;color:#f2f0ea;border:1px solid #444">
+      <option>Photo problématique</option><option>Informations fausses</option><option>Retrait de ma voiture</option><option>Autre</option></select>
+    <textarea name="detail" rows="3" maxlength="400" placeholder="Précise si besoin"></textarea>
+    <button class="lc-car-btn">Envoyer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
+  dlg.showModal();
+}
+
 function socials() {
   document.querySelectorAll('.lc-modal-owner b').forEach(b => {
     const own = b.parentElement.dataset.insta;
@@ -356,6 +384,7 @@ function proposal(v) {
 }
 
 async function panel() {
+  picks = [];
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
       <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required>
@@ -382,9 +411,10 @@ async function panel() {
         <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
-        Photos (8 max) <input name="photos" type="file" accept="image/*" multiple required>
+        Photos (8 max, la première sert de couverture) <input name="photos" type="file" accept="image/*" multiple>
+        <div class="cp-picks"></div>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
 }
 
@@ -397,9 +427,21 @@ async function jpeg(file) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
 }
 
-async function upload(files) {
+// Photos choisies pour une nouvelle fiche : aperçu, ordre et retrait avant l'envoi.
+let picks = [];
+function showPicks() {
+  const box = dlg.querySelector('.cp-picks');
+  if (!box) return;
+  box.innerHTML = picks.map((f, i) => `<span class="cp-pick"><img src="${esc(URL.createObjectURL(f))}" alt="">
+    <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="-1" aria-label="Avancer">◀</button>
+    <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="1" aria-label="Reculer">▶</button>
+    <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="0" aria-label="Retirer">✕</button>${i ? '' : '<b>★ couverture</b>'}</span>`).join('');
+}
+
+async function upload(files, progress) {
   const paths = [];
   for (const file of files) {
+    progress?.(paths.length + 1, files.length);
     const path = `${user.id}/${crypto.randomUUID()}.jpg`;
     check(await sb.storage.from('photos').upload(path, await jpeg(file), { contentType: 'image/jpeg' }));
     paths.push(path);
@@ -423,9 +465,14 @@ dlg.addEventListener('submit', async e => {
       if (changed || added.length) data.photos = [...shots, ...added];
       check(await save(data, !!masque));
       return location.reload();
-    } catch (err) { say(err.message); button.disabled = false; return; }
+    } catch (err) { say(msg(err)); button.disabled = false; return; }
   }
   try {
+    if (form.classList.contains('cp-signal')) {
+      check(await sb.from('signalements').insert({ cle: form.dataset.key, motif: f.motif, detail: String(f.detail || '').slice(0, 400) }));
+      form.remove();
+      return say('Merci, ton signalement a été envoyé.');
+    }
     if (form.classList.contains('cp-pass')) {
       check(await sb.auth.updateUser({ password: f.password }));
       say('Mot de passe modifié.');
@@ -434,14 +481,15 @@ dlg.addEventListener('submit', async e => {
       check(await sb.auth[auth]({ email: f.email, password: f.password }));
       await refresh();
     } else {
-      const files = [...form.elements.photos.files];
+      const files = picks;
+      if (!files.length) throw new Error('Ajoute au moins une photo.');
       if (files.length > 8) throw new Error('8 photos maximum.');
       say('Envoi…');
       if (!admin) {
         const { count } = await sb.from('vehicles').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending');
         if (count >= 3) throw new Error('Tu as déjà 3 demandes en attente : attends leur validation.');
       }
-      const photos = await upload(files);
+      const photos = await upload(files, (i, n) => say(`Envoi de la photo ${i}/${n}…`));
       delete f.photos;
       if (f.insta_on) {
         f.insta = insta(f.insta);
@@ -452,11 +500,16 @@ dlg.addEventListener('submit', async e => {
     }
     if (!form.classList.contains('cp-pass')) await panel();
     if (user && !admin && !form.classList.contains('cp-pass')) say('Ta demande est suivie dans « Mes véhicules ».');
-  } catch (err) { say(err.message); }
+  } catch (err) { say(msg(err)); }
   button.disabled = false;
 });
 
 dlg.addEventListener('change', e => {
+  if (e.target.name === 'photos') {
+    picks = [...picks, ...e.target.files].slice(0, 8);
+    e.target.value = '';
+    showPicks();
+  }
   if (e.target.name === 'insta_on') {
     const field = e.target.form.elements.insta;
     field.hidden = !e.target.checked;
@@ -469,6 +522,13 @@ dlg.addEventListener('click', async e => {
   if (!b) return;
   if ('close' in b.dataset) return dlg.close();
   try {
+    if (b.dataset.pk !== undefined) {
+      const i = +b.dataset.pk, dir = +b.dataset.dir;
+      if (!dir) picks.splice(i, 1);
+      else if (picks[i + dir]) [picks[i], picks[i + dir]] = [picks[i + dir], picks[i]];
+      return showPicks();
+    }
+    if ('report' in b.dataset) return reportForm(b.dataset.key);
     const { cover, rm } = b.dataset;
     if (cover !== undefined || rm !== undefined) {
       if (cover !== undefined) shots.unshift(...shots.splice(+cover, 1));
@@ -515,6 +575,6 @@ dlg.addEventListener('click', async e => {
       check(await sb.from('vehicles').update({ status: action === 'home' ? 'approved' : action, featured: action === 'home' }).eq('id', id));
     }
     await panel();
-  } catch (err) { say(err.message); }
+  } catch (err) { say(msg(err)); }
 });
 })();
