@@ -205,5 +205,14 @@ const top = Object.assign(document.createElement('button'), { className: 'lc-car
 top.setAttribute('aria-label', 'Retour en haut de la page');
 top.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 document.body.append(top);
-addEventListener('scroll', () => { top.hidden = scrollY < 900; }, { passive: true });
+// Le bouton s'arrête au-dessus du pied de page au lieu de passer dessus.
+const foot = document.querySelector('.lc-footer');
+const place = () => {
+  top.hidden = scrollY < 900;
+  const visible = foot ? Math.max(0, innerHeight - foot.getBoundingClientRect().top) : 0;
+  top.style.bottom = `${16 + visible}px`;
+};
+addEventListener('scroll', place, { passive: true });
+addEventListener('resize', place);
+place();
 })();
