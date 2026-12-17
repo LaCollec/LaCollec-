@@ -23,6 +23,25 @@ const readSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey())
 const saveSeen = s => { try { localStorage.setItem(seenKey(), JSON.stringify(s)); } catch (e) {} };
 const sigs = list => Object.fromEntries(list.map(v => [v.id, `${v.status}|${JSON.stringify([v.data, v.photos]).length}|${props.some(p => p.vehicle_id === v.id) ? 1 : 0}`]));
 let news = new Set();
+let allVeh = [];
+const likesOf = id => Number(totals.find(t => t.cle === id)?.n || 0);
+const lastBackup = () => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } };
+function backupNotice() {
+  const t = lastBackup(), days = Math.floor((Date.now() - t) / 864e5);
+  if (t && days < 30) return '';
+  return `<p style="color:#ff5a1f">⚠ ${t ? `Dernière sauvegarde il y a ${days} jours` : 'Aucune sauvegarde faite depuis cet appareil'}. Pense à cliquer sur « Sauvegarder les données ».</p>`;
+}
+const guide = `<div class="cp-row"><b>Comment ça marche</b><ol style="padding-left:18px;margin:8px 0 0">
+  <li>Remplis la fiche de ta voiture plus bas, avec tes photos (floute ta plaque si tu le souhaites).</li>
+  <li>Elle est vérifiée avant d'être publiée : tu la vois « En attente » ici.</li>
+  <li>Dès qu'elle est validée, elle apparaît dans le garage. Tu peux ensuite la modifier : les changements sont validés aussi.</li></ol></div>`;
+function favorites() {
+  if (!mine.length) return '';
+  const staticName = key => [...document.querySelectorAll('.lc-car:not(.cp-added)')]
+    .find(c => c.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0] === key)?.querySelector('.lc-car-name')?.textContent.trim();
+  const name = key => allVeh.find(v => v.id === key)?.data.nom || staticName(key) || key.replace(/^modal-/, '').replace(/-/g, ' ');
+  return `<h3>Mes favoris</h3>${mine.map(k => `<div class="cp-row"><a href="garage.html#v=${encodeURIComponent(k)}" style="color:#ff5a1f">♥ ${esc(name(k))}</a></div>`).join('')}`;
+}
 let sb, user, admin = false, props = [], mine = [], totals = [];
 
 const lib = document.createElement('script');
@@ -121,6 +140,7 @@ async function refresh() {
   }
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
+  allVeh = all;
   const approved = all.filter(v => v.status === 'approved');
   const modifs = (await sb.from('modifs').select('*')).data || [];
   show(approved);
@@ -170,6 +190,7 @@ function show(list) {
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
     fiche.dataset.key = v.id;
     card.dataset.uid = v.user_id;
+    card.dataset.created = v.created_at;
     card.fiche = fiche;
     box.append(card);
     document.body.append(fiche);
@@ -368,6 +389,7 @@ async function backup() {
   a.download = `lacollec-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+  try { localStorage.setItem('lc_sauvegarde', Date.now()); } catch (e) {}
 }
 
 let save, shots, changed, limit;
@@ -414,14 +436,15 @@ async function panel() {
     const fresh = new Set(news);
     if (!admin) { saveSeen(sigs(list)); news = new Set(); open.classList.remove('cp-dot'); open.title = ''; }
     const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
-    dlg.innerHTML = `<h3>${admin ? 'Demandes et véhicules' : 'Mes véhicules'}</h3>
-      ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]}${fresh.has(v.id) ? ' <span style="color:#ff5a1f">● mis à jour</span>' : ''} · ${esc(v.data.owner)}<br>
+    dlg.innerHTML = `${admin ? backupNotice() : ''}<h3>${admin ? 'Demandes et véhicules' : 'Mes véhicules'}</h3>
+      ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]}${admin ? '' : ` · ♥ ${likesOf(v.id)}`}${fresh.has(v.id) ? ' <span style="color:#ff5a1f">● mis à jour</span>' : ''} · ${esc(v.data.owner)}<br>
         ${admin ? v.photos.map(p => `<img src="${esc(photo(p))}" alt="">`).join('') + `<br>${esc(v.data.couleur)} · ${esc(v.data.badge)} · ${esc(v.data.stat)}<br>${esc(v.data.desc)}<br><span style="white-space:pre-line">${esc(v.data.specs)}</span><br>
           <button class="lc-car-btn" data-id="${v.id}" data-do="approved">Publier</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="home">Publier + accueil</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="rejected">Refuser</button>` : ''}
         ${!admin ? `<button class="lc-car-btn" data-mine="${v.id}">Modifier</button>` : ''}
-        ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || '<p>Rien pour le moment.</p>'}
+        ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || (admin ? '<p>Rien pour le moment.</p>' : guide)}
+      ${admin ? '' : favorites()}
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
         <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40">
@@ -433,7 +456,7 @@ async function panel() {
         Photos (8 max, la première sert de couverture) <input name="photos" type="file" accept="image/*" multiple>
         <div class="cp-picks"></div>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
 }
 
@@ -537,6 +560,7 @@ dlg.addEventListener('change', e => {
 });
 
 dlg.addEventListener('click', async e => {
+  if (e.target.closest('a')?.getAttribute('href')?.includes('#v=')) dlg.close();
   const b = e.target.closest('button');
   if (!b) return;
   if ('close' in b.dataset) return dlg.close();
@@ -569,7 +593,12 @@ dlg.addEventListener('click', async e => {
       await sb.auth.signOut({ scope: 'local' });
       return location.reload();
     }
-    if ('backup' in b.dataset) return await backup();
+    if ('backup' in b.dataset) { await backup(); return panel(); }
+    if ('back' in b.dataset) return panel();
+    if ('pass' in b.dataset) {
+      dlg.innerHTML = '<h3>Changer mon mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" required><button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-back>Retour</button>';
+      return;
+    }
     if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
     if (b.dataset.mine) {
       const v = check(await sb.from('vehicles').select('*').eq('id', b.dataset.mine))[0];

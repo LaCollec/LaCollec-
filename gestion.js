@@ -14,7 +14,7 @@ async function load() {
   app.textContent = '';
   if (!session) return void (msg.textContent = 'Connecte-toi avec ton compte admin (bouton en haut à droite).');
   if (!(await sb.rpc('is_admin')).data) return void (msg.textContent = 'Accès réservé.');
-  msg.textContent = '';
+  msg.textContent = oldSave ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
   const [a, b, c] = await Promise.all([
     sb.rpc('admin_comptes'),
     sb.from('vehicles').select('*').order('created_at', { ascending: false }),
@@ -23,6 +23,8 @@ async function load() {
   [comptes, vehicles, signals] = [a.data || [], b.data || [], c.data || []];
   render();
 }
+const lastSave = (() => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } })();
+const oldSave = !lastSave || Date.now() - lastSave > 30 * 864e5;
 document.addEventListener('cp-session', load);
 if (SB()) load();
 

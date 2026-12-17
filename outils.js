@@ -43,7 +43,7 @@ const bar = document.createElement('div');
 bar.className = 'ot';
 bar.innerHTML = `<input type="search" placeholder="Marque, modèle, propriétaire…" aria-label="Rechercher">
 <select aria-label="Trier"><option value="">Pertinence</option><option value="pd">Puissance décroissante</option>
-<option value="pc">Puissance croissante</option><option value="s">0-100 le plus rapide</option><option value="n">Nom (A à Z)</option><option value="l">Les plus aimées</option></select>
+<option value="pc">Puissance croissante</option><option value="s">0-100 le plus rapide</option><option value="n">Nom (A à Z)</option><option value="l">Les plus aimées</option><option value="new">Nouveautés</option></select>
 <button class="lc-car-btn" disabled>Comparer (0/2)</button>`;
 grid.before(bar);
 const [search, sort, compare] = bar.children;
@@ -51,7 +51,7 @@ let picked = [], rank = 0;
 
 // Les valeurs inconnues vont à la fin.
 const by = (f, dir) => (a, b) => (isNaN(f(a)) - isNaN(f(b))) || dir * (f(a) - f(b)) || 0;
-const orders = { l: (a, b) => (b.dataset.likes || 0) - (a.dataset.likes || 0), pd: by(power, -1), pc: by(power, 1), s: by(sprint, 1), n: (a, b) => name(a).localeCompare(name(b)), '': (a, b) => a.rank - b.rank };
+const orders = { new: (a, b) => (new Date(b.dataset.created || 0) - new Date(a.dataset.created || 0)) || a.rank - b.rank, l: (a, b) => (b.dataset.likes || 0) - (a.dataset.likes || 0), pd: by(power, -1), pc: by(power, 1), s: by(sprint, 1), n: (a, b) => name(a).localeCompare(name(b)), '': (a, b) => a.rank - b.rank };
 
 const keyOf = c => c.dataset.id || fiche(c)?.id;
 const owner = c => c.querySelector('.lc-car-owner b')?.textContent.trim() || '';
@@ -183,7 +183,7 @@ grid.addEventListener('click', e => {
   if (e.target.closest('.lc-car-photo') && !e.target.closest('.cp-arrow')) viewer(e.target.closest('.lc-car'));
 });
 grid.addEventListener('keydown', e => { if (e.key === 'Enter') visit(e); });
-addEventListener('hashchange', update);
+addEventListener('hashchange', () => { opened = false; update(); });
 document.addEventListener('cp-likes', update);
 
 compare.onclick = () => {
