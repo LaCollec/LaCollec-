@@ -24,7 +24,7 @@ const saveSeen = s => { try { localStorage.setItem(seenKey(), JSON.stringify(s))
 const sigs = list => Object.fromEntries(list.map(v => [v.id, `${v.status}|${JSON.stringify([v.data, v.photos]).length}|${props.some(p => p.vehicle_id === v.id) ? 1 : 0}`]));
 let news = new Set();
 // Anti-robots (Cloudflare Turnstile) : laisse vide tant que tu ne l'as pas configuré.
-const TURNSTILE = '';
+const TURNSTILE = '0x4AAAAAAG07qj2DXoRJI8jF';
 let captchaToken = '', profile = null;
 const STATUTS = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
 function renderCaptcha() {
