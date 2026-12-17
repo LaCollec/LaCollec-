@@ -30,7 +30,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>.cp-hors{display:none!impo
 .sh-main,.sh-second{display:block;width:100%;box-sizing:border-box;padding:14px;margin-top:10px;border-radius:2px;font:700 13px 'JetBrains Mono',monospace;text-transform:uppercase;text-decoration:none;cursor:pointer}
 .sh-main{background:#ff5a1f;color:#0a0a0b;border:1px solid #ff5a1f}
 .sh-second{color:#f2f0ea;border:1px solid #f2f0ea}
-.ot-top{position:fixed;left:16px;bottom:16px;z-index:60;background:#0a0a0b}
+.ot-top{position:fixed;right:16px;bottom:16px;z-index:60;background:#ff5a1f;border-color:#ff5a1f;color:#0a0a0b;font-weight:700;padding:14px 20px}
 .ot-cmp{color:#8b8b90;font-size:12px;cursor:pointer}
 .ot-dlg{margin:auto;width:min(96vw,680px);max-height:90dvh;padding:0 20px 20px;overflow:auto;background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f;border-radius:4px;font:13px 'JetBrains Mono',monospace}
 .ot-dlg form{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid rgba(242,240,234,.12)}

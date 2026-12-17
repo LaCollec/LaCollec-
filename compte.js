@@ -26,7 +26,8 @@ lib.onerror = () => down();
 document.head.append(lib);
 
 document.head.append(el('style', `
-.cp-open{display:inline-block;position:fixed;right:16px;bottom:16px;z-index:60;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 14px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:16px 28px;border-radius:2px;transition:transform .15s}
+.cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
+.cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
 .cp-solo{position:relative;width:100%;aspect-ratio:4/3;background:#0a0a0b;overflow:hidden}.cp-solo img{display:block;width:100%;height:100%;object-fit:cover}
 dialog.lc-modal .lc-modal-owner a{color:#ff5a1f;text-decoration:underline}
@@ -59,8 +60,11 @@ dialog.lc-modal .lc-spec-row{border-bottom-color:rgba(242,240,234,.12)}
 .cp-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.cp-gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center}`));
 
 const dlg = el('dialog', '', 'cp');
-const open = el('button', 'Connexion', 'lc-cta-btn cp-open');
-document.body.append(dlg, open);
+const open = el('button', 'Connexion', 'cp-open');
+document.body.append(dlg);
+// Le bouton se place dans la barre du haut ; à défaut, il reste en bas à droite.
+const nav = document.querySelector('.lc-nav');
+if (nav) nav.append(open); else { open.classList.add('cp-fixed'); document.body.append(open); }
 const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent = t; };
 const photo = p => p.startsWith('img/') ? p : `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;
 const check = ({ data, error }) => { if (error) throw error; return data; };
