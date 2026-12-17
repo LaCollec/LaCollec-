@@ -17,6 +17,12 @@ const INSTA = {
   'enz0.sz56': 'https://www.instagram.com/enz0.sz56/'
 };
 const insta = t => String(t || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)?@?([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/)?.[1] || '';
+// Suivi des nouveautés d'un membre (publié, refusé, modification traitée) depuis sa dernière visite du panneau.
+const seenKey = () => `lc_vu_${user.id}`;
+const readSeen = () => { try { return JSON.parse(localStorage.getItem(seenKey())); } catch (e) { return null; } };
+const saveSeen = s => { try { localStorage.setItem(seenKey(), JSON.stringify(s)); } catch (e) {} };
+const sigs = list => Object.fromEntries(list.map(v => [v.id, `${v.status}|${JSON.stringify([v.data, v.photos]).length}|${props.some(p => p.vehicle_id === v.id) ? 1 : 0}`]));
+let news = new Set();
 let sb, user, admin = false, props = [], mine = [], totals = [];
 
 const lib = document.createElement('script');
@@ -29,6 +35,8 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-open{position:relative}.cp-open.cp-fixed{position:fixed}
+.cp-open.cp-dot::after{content:'';position:absolute;top:-5px;right:-5px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #0a0a0b}
 .cp-pick{display:inline-block;margin:6px 8px 6px 0;vertical-align:top}.cp-pick img{display:block;height:70px}.cp-pick b{display:block;color:#ff5a1f;font-size:11px}.cp-pick .lc-car-btn{padding:4px 8px;margin:4px 2px 0 0}
 .cp-report{display:block;margin:0 22px 20px;background:none;border:0;color:#8b8b90;font:11px 'JetBrains Mono',monospace;text-decoration:underline;cursor:pointer}
 .lc-nav.cp-nav .lc-links{margin-left:auto;margin-right:28px}
@@ -105,6 +113,14 @@ async function refresh() {
   totals = (await sb.rpc('total_likes')).data || [];
   const waiting = admin ? all.filter(v => v.status === 'pending').length + props.length : 0;
   open.textContent = !user ? 'Connexion' : admin ? `Admin (${waiting})` : 'Mon compte';
+  news = new Set();
+  if (user && !admin) {
+    const current = sigs(all.filter(v => v.user_id === user.id)), seen = readSeen();
+    if (seen) Object.keys(current).forEach(id => { if (seen[id] !== current[id]) news.add(id); });
+    else saveSeen(current);
+  }
+  open.classList.toggle('cp-dot', news.size > 0);
+  open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   const approved = all.filter(v => v.status === 'approved');
   const modifs = (await sb.from('modifs').select('*')).data || [];
   show(approved);
@@ -153,6 +169,7 @@ function show(list) {
     card.dataset.id = v.id;
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
     fiche.dataset.key = v.id;
+    card.dataset.uid = v.user_id;
     card.fiche = fiche;
     box.append(card);
     document.body.append(fiche);
@@ -394,9 +411,11 @@ async function panel() {
   } else {
     const all = await refresh();
     const list = all.filter(v => admin || v.user_id === user.id);
+    const fresh = new Set(news);
+    if (!admin) { saveSeen(sigs(list)); news = new Set(); open.classList.remove('cp-dot'); open.title = ''; }
     const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
     dlg.innerHTML = `<h3>${admin ? 'Demandes et véhicules' : 'Mes véhicules'}</h3>
-      ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]} · ${esc(v.data.owner)}<br>
+      ${list.map(v => `<div class="cp-row"><b>${esc(v.data.nom)}</b> · ${label[v.status]}${fresh.has(v.id) ? ' <span style="color:#ff5a1f">● mis à jour</span>' : ''} · ${esc(v.data.owner)}<br>
         ${admin ? v.photos.map(p => `<img src="${esc(photo(p))}" alt="">`).join('') + `<br>${esc(v.data.couleur)} · ${esc(v.data.badge)} · ${esc(v.data.stat)}<br>${esc(v.data.desc)}<br><span style="white-space:pre-line">${esc(v.data.specs)}</span><br>
           <button class="lc-car-btn" data-id="${v.id}" data-do="approved">Publier</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="home">Publier + accueil</button>

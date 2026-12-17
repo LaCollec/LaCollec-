@@ -133,7 +133,8 @@ function update() {
     if (!c.querySelector('.ot-cmp')) c.querySelector('.lc-car-body').insertAdjacentHTML('beforeend', '<label class="ot-cmp"><input type="checkbox"> Comparer</label>');
     const text = plain(name(c) + ' ' + c.querySelector('.lc-car-owner').textContent);
     const who = hash().get('p');
-    c.classList.toggle('cp-hors', !text.includes(q) || (!!who && owner(c) !== who));
+    const uid = hash().get('m');
+    c.classList.toggle('cp-hors', !text.includes(q) || (!!who && owner(c) !== who) || (!!uid && c.dataset.uid !== uid));
     if (!c.querySelector('.ot-share')) {
       const b = Object.assign(document.createElement('button'), { className: 'lc-car-btn ot-share', textContent: 'Partager' });
       b.onclick = () => share(c);
@@ -146,13 +147,16 @@ function update() {
   picked = picked.filter(c => c.isConnected);
   compare.textContent = `Comparer (${picked.length}/2)`;
   compare.disabled = picked.length !== 2;
-  const who = hash().get('p');
+  const uid = hash().get('m');
+  const who = hash().get('p') || (uid && owner(cards.find(c => c.dataset.uid === uid) || cards[0]));
   head.textContent = '';
   if (who) {
-    const theirs = cards.filter(c => owner(c) === who && c.style.display !== 'none');
+    const theirs = cards.filter(c => (uid ? c.dataset.uid === uid : owner(c) === who) && c.style.display !== 'none');
     const total = theirs.reduce((s, c) => s + (power(c) || 0), 0);
     head.innerHTML = '<h3></h3><a class="lc-back-link" href="#">Voir tout le garage</a>';
     head.firstChild.textContent = `Le garage de ${who} · ${theirs.length} voiture(s) · ${total} ch cumulés`;
+    const link = theirs.map(c => fiche(c)?.querySelector('.lc-modal-owner a')?.href).find(Boolean);
+    if (link) head.append(Object.assign(document.createElement('a'), { className: 'lc-back-link', href: link, target: '_blank', rel: 'noopener noreferrer', textContent: 'Son Instagram' }));
   }
   const wanted = !opened && cards.find(c => keyOf(c) === hash().get('v'));
   if (wanted) { opened = true; wanted.scrollIntoView({ block: 'center' }); fiche(wanted)?.showModal(); }
@@ -172,7 +176,7 @@ grid.addEventListener('change', e => {
 
 const visit = e => {
   const o = e.target.closest('.lc-car-owner b');
-  if (o) location.hash = new URLSearchParams({ p: o.textContent.trim() });
+  if (o) location.hash = new URLSearchParams(o.closest('.lc-car').dataset.uid ? { m: o.closest('.lc-car').dataset.uid } : { p: o.textContent.trim() });
 };
 grid.addEventListener('click', visit);
 grid.addEventListener('click', e => {
