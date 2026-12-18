@@ -30,8 +30,9 @@ const STATUTS = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé
 function renderCaptcha() {
   const box = dlg.querySelector('.cp-captcha');
   if (!TURNSTILE || !box) return;
+  let tries = 0;
   const go = () => window.turnstile ? window.turnstile.render(box, { sitekey: TURNSTILE, theme: 'dark',
-    callback: t => captchaToken = t, 'expired-callback': () => captchaToken = '' }) : setTimeout(go, 200);
+    callback: t => captchaToken = t, 'expired-callback': () => captchaToken = '' }) : ++tries < 50 && setTimeout(go, 200);
   if (!document.getElementById('cf-turnstile')) {
     const s = document.createElement('script');
     s.id = 'cf-turnstile';
@@ -41,6 +42,48 @@ function renderCaptcha() {
   captchaToken = '';
   go();
 }
+const CHARTE_VERSION = '2026-12';
+let groupUrl = '';
+const groupLink = () => /^https:\/\//.test(groupUrl) ? `<p><a class="lc-car-btn" href="${esc(groupUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block">Rejoindre le groupe des membres</a></p>` : '';
+
+// Autocollant QR d'une fiche (image à télécharger), réservé à son propriétaire et à l'admin.
+const qrReady = () => window.qrcode ? Promise.resolve() : new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  s.onload = ok; s.onerror = () => ko(new Error('QR code indisponible.'));
+  document.head.append(s);
+});
+async function stickerFor(key, name) {
+  try { await qrReady(); await document.fonts?.load('90px Anton'); } catch (e) { return alert(e.message); }
+  const url = `${new URL('garage.html', location.href).href}#v=${encodeURIComponent(key)}`;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 1100 }), g = c.getContext('2d');
+  g.fillStyle = '#ff5a1f'; g.fillRect(0, 0, 1000, 1100);
+  g.fillStyle = '#0a0a0b'; g.fillRect(16, 16, 968, 1068);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.font = '100px Anton, sans-serif';
+  const a = 'LA ', b = "COLLEC'", w = g.measureText(a + b).width, x0 = 500 - w / 2;
+  g.textAlign = 'left'; g.fillStyle = '#f2f0ea'; g.fillText(a, x0, 150);
+  g.fillStyle = '#ff5a1f'; g.fillText(b, x0 + g.measureText(a).width, 150);
+  const n = q.getModuleCount(), cell = Math.floor(600 / n), size = cell * n, ox = 500 - size / 2;
+  g.fillStyle = '#f2f0ea'; g.fillRect(ox - 40, 200, size + 80, size + 80);
+  g.fillStyle = '#0a0a0b';
+  for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (q.isDark(r, col)) g.fillRect(ox + col * cell, 240 + r * cell, cell, cell);
+  let px = 70; g.fillStyle = '#f2f0ea';
+  do { g.font = `${px--}px Anton, sans-serif`; } while (g.measureText(name.toUpperCase()).width > 880 && px > 28);
+  g.textAlign = 'center'; g.fillText(name.toUpperCase(), 500, 240 + size + 150);
+  g.font = "34px 'JetBrains Mono', monospace"; g.fillStyle = '#ff5a1f';
+  g.fillText('SCANNE POUR VOIR LA FICHE', 500, 1030);
+  c.toBlob(blob => {
+    const l = document.createElement('a');
+    l.href = URL.createObjectURL(blob);
+    l.download = `autocollant-${name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}.png`;
+    l.click();
+    URL.revokeObjectURL(l.href);
+  });
+}
+window.LC_STICKER = stickerFor;
+
 const needCaptcha = () => { if (TURNSTILE && !captchaToken) throw new Error('Coche la case de vérification.'); };
 
 async function exportCsv() {
@@ -196,6 +239,7 @@ async function refresh() {
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   allVeh = all;
+  groupUrl = user ? (await sb.from('groupe').select('url').eq('id', 1)).data?.[0]?.url || '' : '';
   lastAuto = 0;
   if (admin) try { lastAuto = new Date((await sb.from('sauvegardes').select('cree').order('cree', { ascending: false }).limit(1)).data?.[0]?.cree || 0).getTime(); } catch (e) {}
   profile = user ? (await sb.from('profils').select('*').eq('user_id', user.id)).data?.[0] || null : null;
@@ -324,6 +368,13 @@ function editButtons(approved) {
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
     edit(d, (data, masque) => sb.from('modifs').upsert({ cle: id, data, masque }), card.dataset.masque === '1');
   }));
+  document.querySelectorAll('.lc-car').forEach(card => {
+    const key = card.dataset.id || card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
+    if (!key) return;
+    const b = el('button', 'Autocollant QR', 'lc-car-btn cp-edit');
+    b.onclick = () => stickerFor(key, card.querySelector('.lc-car-name').textContent.trim());
+    card.querySelector('.lc-car-body').append(b);
+  });
   // Les fiches masquées restent visibles (estompées) pour l'admin, afin de pouvoir les réafficher.
   staticCards().forEach(({ card }) => {
     const hidden = card.dataset.masque === '1';
@@ -510,7 +561,7 @@ async function panel() {
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
       <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required><div class="cp-strength"></div>
-      <div class="cp-captcha"></div><button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
+      <label style="display:block;margin:8px 0;font-size:12px"><input type="checkbox" name="charte" style="display:inline;width:auto"> J'accepte la <a href="charte.html" target="_blank" rel="noopener" style="color:#ff5a1f">charte</a> (pour créer un compte)</label><div class="cp-captcha"></div><button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-forgot>Mot de passe oublié</button><button class="lc-car-btn" data-close>Fermer</button>
       <p><a href="confidentialite.html" style="color:#ff5a1f">Comment mes données sont utilisées</a></p>`;
     renderCaptcha();
@@ -527,8 +578,9 @@ async function panel() {
           <button class="lc-car-btn" data-id="${v.id}" data-do="home">Publier + accueil</button>
           <button class="lc-car-btn" data-id="${v.id}" data-do="rejected">Refuser</button>` : ''}
         ${!admin ? `<button class="lc-car-btn" data-mine="${v.id}">Modifier</button>` : ''}
-        ${proposal(v)}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || (admin ? '<p>Rien pour le moment.</p>' : guide)}
+        ${proposal(v)}${v.status === 'approved' ? `<button class="lc-car-btn" data-sticker="${v.id}">Autocollant QR</button>` : ''}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || (admin ? '<p>Rien pour le moment.</p>' : guide)}
       ${admin ? '' : favorites()}
+      ${groupLink()}
       <h3>Mon profil</h3><form class="cp-profile"><input name="pseudo" placeholder="Mon pseudo" maxlength="40" value="${esc(profile?.pseudo)}"><input name="insta" placeholder="Mon Instagram (pseudo ou lien)" maxlength="120" value="${esc(profile?.insta)}"><button class="lc-car-btn">Enregistrer mon profil</button></form><p class="cp-profile-msg"></p>
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form class="cp-add"><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
@@ -644,9 +696,10 @@ dlg.addEventListener('submit', async e => {
       say('Mot de passe modifié.');
     } else if (!user) {
       const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
-      if (button.value === 'up') tooWeak(f.password);
+      if (button.value === 'up') { tooWeak(f.password); if (!f.charte) throw new Error('Accepte la charte pour créer un compte.'); }
       needCaptcha();
       check(await sb.auth[auth]({ email: f.email, password: f.password, options: TURNSTILE ? { captchaToken } : undefined }));
+      if (button.value === 'up') await sb.from('acceptations').insert({ version: CHARTE_VERSION });
       await refresh();
     } else {
       const files = picks;
@@ -740,6 +793,7 @@ dlg.addEventListener('click', async e => {
       return location.reload();
     }
     if ('backup' in b.dataset) { await backup(); return panel(); }
+    if (b.dataset.sticker) { const v = allVeh.find(x => x.id === b.dataset.sticker); return await stickerFor(v.id, v.data.nom); }
     if ('csv' in b.dataset) return await exportCsv();
     if ('back' in b.dataset) return panel();
     if ('pass' in b.dataset) {

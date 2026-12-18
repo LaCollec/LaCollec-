@@ -5,7 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
-let trash = [], backups = [];
+let trash = [], backups = [], accepted = [], groupe = '', usage = null;
 let ann = { texte: '', actif: false };
 let comptes = [], vehicles = [], signals = [], tab = 'comptes', f = { q: '', status: '', user: '' };
 
@@ -17,6 +17,9 @@ async function load() {
   if (!session) return void (msg.textContent = 'Connecte-toi avec ton compte admin (bouton en haut à droite).');
   if (!(await sb.rpc('is_admin')).data) return void (msg.textContent = 'Accès réservé.');
   msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
+  accepted = (await sb.from('acceptations').select('user_id,accepte_le')).data || [];
+  groupe = (await sb.from('groupe').select('url').eq('id', 1)).data?.[0]?.url || '';
+  usage = (await sb.rpc('admin_stockage')).data?.[0] || null;
   backups = (await sb.from('sauvegardes').select('id,cree').order('cree', { ascending: false })).data || [];
   ann = (await sb.from('annonce').select('*').eq('id', 1)).data?.[0] || ann;
   const [a, b, c] = await Promise.all([
@@ -61,11 +64,12 @@ function table(head, rows) {
 const tag = (cls, text) => h('span', { className: `tag ${cls}`, textContent: text });
 
 function accounts() {
-  return table(['E-mail', 'Inscrit', 'Dernière visite', 'Véhicules', 'État', ''], comptes.map(c => {
+  return table(['E-mail', 'Inscrit', 'Dernière visite', 'Charte', 'Véhicules', 'État', ''], comptes.map(c => {
     const mine = vehicles.filter(v => v.user_id === c.user_id);
     const pub = mine.filter(v => v.status === 'approved').length, wait = mine.filter(v => v.status === 'pending').length;
     return h('tr', {},
       h('td', { textContent: c.email }), h('td', { textContent: day(c.cree) }), h('td', { textContent: day(c.derniere) }),
+      h('td', { textContent: day(accepted.find(a => a.user_id === c.user_id)?.accepte_le) }),
       h('td', { textContent: `${pub} publié(s)${wait ? ` · ${wait} en attente` : ''}` }),
       h('td', {}, c.bloque ? tag('blocked', 'Bloqué') : tag('approved', 'Actif')),
       h('td', {},
@@ -97,6 +101,7 @@ function cars() {
       v.status !== 'approved' ? h('button', { textContent: 'Publier', onclick: () => run(SB().from('vehicles').update({ status: 'approved' }).eq('id', v.id)) }) : null,
       v.status === 'approved' ? h('button', { textContent: 'Dépublier', onclick: () => run(SB().from('vehicles').update({ status: 'rejected', featured: false }).eq('id', v.id)) }) : null,
       v.status === 'approved' ? h('button', { textContent: v.featured ? 'Retirer de l’accueil' : 'Sur l’accueil', onclick: () => run(SB().from('vehicles').update({ featured: !v.featured }).eq('id', v.id)) }) : null,
+      h('button', { textContent: 'Autocollant', onclick: () => window.LC_STICKER?.(v.id, v.data.nom) }),
       h('button', { textContent: 'Corbeille', onclick: e => {
         if (e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
         run(SB().rpc('supprimer_vehicule', { vid: v.id }));
@@ -119,7 +124,41 @@ function bin() {
       } })))));
 }
 
+const loadScript = src => new Promise((ok, ko) => { const s = h('script', { src, onload: ok, onerror: () => ko(new Error('Chargement impossible.')) }); document.head.append(s); });
+async function zipPhotos(btn) {
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+    const zip = new JSZip(), paths = [...vehicles, ...trash].flatMap(v => v.photos);
+    let i = 0;
+    for (const p of paths) {
+      btn.textContent = `Photos ${++i}/${paths.length}…`;
+      const r = await fetch(photo(p));
+      if (r.ok) zip.file(p, await r.blob());
+    }
+    const a = h('a', { href: URL.createObjectURL(await zip.generateAsync({ type: 'blob' })), download: `lacollec-photos-${new Date().toISOString().slice(0, 10)}.zip` });
+    a.click();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = 'Télécharger toutes les photos (ZIP)';
+  } catch (e) { btn.textContent = 'Réessayer'; alert(e.message); }
+}
+
+function meter(label, used, limit) {
+  const pct = Math.min(100, Math.round(used / limit * 100));
+  const bar = h('div', {}); bar.style.cssText = `height:10px;width:${pct}%;background:${pct >= 80 ? '#ff6b6b' : 'var(--orange)'}`;
+  const box = h('div', {}, bar); box.style.cssText = 'height:10px;background:var(--surface);max-width:420px;margin:6px 0 14px';
+  return h('div', {}, h('div', { textContent: `${label} : ${(used / 1048576).toFixed(1)} Mo sur ${(limit / 1048576).toFixed(0)} Mo (${pct} %)` }), box);
+}
+
 function saves() {
+  const extra = h('div', {},
+    usage ? h('div', {}, meter('Photos', Number(usage.photos), 1024 * 1048576), meter('Base de données', Number(usage.base), 500 * 1048576),
+      h('p', { textContent: 'Limites de l’offre gratuite, à vérifier dans Supabase (Settings → Usage). Au-dessus de 80 %, pense à faire de la place.' })) : null,
+    h('p', {}, h('button', { textContent: 'Télécharger toutes les photos (ZIP)', onclick: e => zipPhotos(e.target) })));
+  const list = savesList();
+  return h('div', {}, extra, list);
+}
+
+function savesList() {
   if (!backups.length) return h('p', { textContent: 'Aucune sauvegarde automatique pour le moment. Elles se font chaque lundi (voir suite3.sql). Les photos ne sont pas incluses.' });
   return h('div', {}, h('p', { textContent: 'Une copie des fiches est faite chaque lundi (8 conservées). Les photos et les comptes n’y sont pas.' }),
     table(['Date', ''], backups.map(s => h('tr', {}, h('td', { textContent: new Date(s.cree).toLocaleString('fr-FR') }),
@@ -133,6 +172,8 @@ function saves() {
 }
 
 function announcement() {
+  const group = h('input', { type: 'url', value: groupe, placeholder: 'https://chat.whatsapp.com/…' });
+  group.style.maxWidth = '560px';
   const text = h('textarea', { rows: 3, maxLength: 200, value: ann.texte, placeholder: 'Ex. : Rassemblement samedi à Vannes' });
   text.style.cssText = 'width:100%;max-width:560px;background:var(--surface);color:var(--ivory);border:1px solid var(--line);padding:10px;font:inherit';
   const on = h('input', { type: 'checkbox', checked: ann.actif });
@@ -140,7 +181,9 @@ function announcement() {
   return h('div', {}, h('p', { textContent: 'Le bandeau s’affiche en haut du site. S’il est désactivé ou vide, il n’y a rien du tout.' }), text,
     h('p', {}, h('label', {}, on, ' Afficher le bandeau')),
     h('button', { textContent: 'Enregistrer', onclick: () => run(SB().from('annonce').update({ texte: text.value.trim(), actif: on.checked && !!text.value.trim() }).eq('id', 1)) }),
-    h('button', { textContent: 'Retirer le bandeau', onclick: () => run(SB().from('annonce').update({ texte: '', actif: false }).eq('id', 1)) }));
+    h('button', { textContent: 'Retirer le bandeau', onclick: () => run(SB().from('annonce').update({ texte: '', actif: false }).eq('id', 1)) }),
+    h('h3', { textContent: 'Groupe des membres' }), h('p', { textContent: 'Le lien n’est visible que par les membres connectés (dans « Mon compte »). Vide = aucun lien.' }), group,
+    h('p', {}, h('button', { textContent: 'Enregistrer le lien', onclick: () => { if (group.value && !/^https:\/\//.test(group.value)) return alert('Le lien doit commencer par https://'); run(SB().from('groupe').update({ url: group.value.trim() }).eq('id', 1)); } })));
 }
 
 function reports() {
