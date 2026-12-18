@@ -31,6 +31,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>.cp-hors{display:none!impo
 .sh-main{background:#ff5a1f;color:#0a0a0b;border:1px solid #ff5a1f}
 .sh-second{color:#f2f0ea;border:1px solid #f2f0ea}
 .ot-top{position:fixed;right:16px;bottom:16px;z-index:60;background:#ff5a1f;border-color:#ff5a1f;color:#0a0a0b;font-weight:700;padding:14px 20px}
+.ot-nav{display:flex;gap:6px}.ot-nav button{background:none;border:1px solid rgba(242,240,234,.3);color:#f2f0ea;width:30px;height:26px;cursor:pointer;font-size:16px;line-height:1}.ot-nav button:hover{background:#ff5a1f;border-color:#ff5a1f;color:#0a0a0b}
 .ot-cmp{color:#8b8b90;font-size:12px;cursor:pointer}
 .ot-dlg{margin:auto;width:min(96vw,680px);max-height:90dvh;padding:0 20px 20px;overflow:auto;background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);border-top:4px solid #ff5a1f;border-radius:4px;font:13px 'JetBrains Mono',monospace}
 .ot-dlg form{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid rgba(242,240,234,.12)}
@@ -135,12 +136,41 @@ moreBox.append(more);
 grid.after(moreBox);
 more.onclick = () => { shown += PAGE; update(); };
 
+// Passer d'une fiche à la suivante ou à la précédente sans la fermer (boutons ‹ › ou flèches du clavier).
+function go(current, dir) {
+  const cards = [...grid.querySelectorAll(':scope > .lc-car')].filter(c => (!c.classList.contains('cp-hors') || c.dataset.pg === '1') && c.style.display !== 'none');
+  const i = cards.findIndex(c => fiche(c) === current);
+  if (i < 0) return;
+  const target = fiche(cards[(i + dir + cards.length) % cards.length]);
+  if (target && target !== current) { current.close(); target.showModal(); }
+}
+function addNav(card) {
+  const f = fiche(card), band = f?.querySelector('.lc-modal-band');
+  if (!band || band.querySelector('.ot-nav')) return;
+  const nav = document.createElement('span');
+  nav.className = 'ot-nav';
+  [['‹', -1, 'Voiture précédente'], ['›', 1, 'Voiture suivante']].forEach(([t, dir, label]) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t, title: label });
+    b.setAttribute('aria-label', label);
+    b.onclick = () => go(f, dir);
+    nav.append(b);
+  });
+  band.children[0].after(nav);
+}
+document.addEventListener('keydown', e => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const open = document.querySelector('dialog.lc-modal[open]');
+  if (open) go(open, e.key === 'ArrowLeft' ? -1 : 1);
+});
+
 function update() {
   observer.disconnect();
   const q = plain(search.value.trim());
   const cards = [...grid.querySelectorAll(':scope > .lc-car')];
   cards.forEach(c => {
     c.rank ??= rank++;
+    c.dataset.pg = '';
+    addNav(c);
     if (!c.querySelector('.ot-cmp')) c.querySelector('.lc-car-body').insertAdjacentHTML('beforeend', '<label class="ot-cmp"><input type="checkbox"> Comparer</label>');
     const text = plain(name(c) + ' ' + c.querySelector('.lc-car-owner').textContent);
     const who = hash().get('p');
@@ -160,7 +190,7 @@ function update() {
   let seen = 0, left = 0;
   cards.forEach(c => {
     if (c.classList.contains('cp-hors')) return;
-    if (!all && ++seen > shown) { c.classList.add('cp-hors'); left++; }
+    if (!all && ++seen > shown) { c.classList.add('cp-hors'); c.dataset.pg = '1'; left++; }
   });
   moreBox.hidden = !left;
   more.textContent = `Afficher plus (${left} restantes)`;

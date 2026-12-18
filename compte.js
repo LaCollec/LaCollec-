@@ -147,6 +147,7 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-recent{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;padding:20px 20px 50px}.cp-recent .lc-car{flex:0 1 min(88vw,400px);margin:0}
 .cp-sim{margin:0 22px 16px;color:#8b8b90;font:11px 'JetBrains Mono',monospace}.cp-sim b{display:block;margin-bottom:8px}
 .cp-sim-btn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0;background:none;border:1px solid rgba(242,240,234,.12);color:#f2f0ea;padding:6px;cursor:pointer;text-align:left;font:12px Inter,sans-serif}
 .cp-sim-btn img{height:34px;width:48px;object-fit:cover}.cp-strength{font:11px 'JetBrains Mono',monospace;min-height:16px}
@@ -265,7 +266,7 @@ function show(list) {
   const grid = document.querySelector('.lc-grid');
   const box = grid || document.querySelector('.lc-garage');
   if (!box) return;
-  list.filter(v => grid || v.featured).forEach(v => {
+  const make = v => {
     const d = v.data, name = esc(d.nom);
     const owner = d.owner ? ` · Propriétaire : <b>${esc(d.owner)}</b>` : '';
     const ig = /^[A-Za-z0-9._]{1,30}$/.test(d.insta || '') ? `href="https://www.instagram.com/${d.insta}/" target="_blank" rel="noopener noreferrer" title="Voir son Instagram"` : '';
@@ -295,9 +296,20 @@ function show(list) {
     card.dataset.uid = v.user_id;
     card.dataset.created = v.created_at;
     card.fiche = fiche;
-    box.append(card);
     document.body.append(fiche);
-  });
+    return card;
+  };
+  list.filter(v => grid || v.featured).forEach(v => box.append(make(v)));
+  // Rangée « Dernières arrivées » : seulement si une voiture a été ajoutée ces 14 derniers jours.
+  const fresh = grid ? [] : list.filter(v => Date.now() - new Date(v.created_at) < 14 * 864e5).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 3);
+  const anchor = document.getElementById('garage');
+  if (fresh.length && anchor) {
+    const sec = el('section', '<div class="lc-garage-head"><h2 class="display">Dernières arrivées</h2><p>Ajoutées ces deux dernières semaines.</p></div>', 'cp-added');
+    const row = el('div', '', 'cp-recent');
+    fresh.forEach(v => row.append(make(v)));
+    sec.append(row);
+    anchor.before(sec);
+  }
 }
 
 const text = (root, sel) => root?.querySelector(sel)?.textContent.trim() || '';
@@ -558,6 +570,7 @@ function proposal(v) {
 
 async function panel() {
   picks = [];
+  notes.clear();
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
       <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required><div class="cp-strength"></div>
@@ -591,7 +604,7 @@ async function panel() {
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
         Photos (8 max, la première sert de couverture) <input name="photos" type="file" accept="image/*" multiple>
-        <div class="cp-picks"></div>
+        <div class="cp-picks"></div><p class="cp-picks-msg" style="color:#ff6b6b"></p>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><button class="lc-car-btn" data-csv>Exporter en tableur</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
@@ -637,13 +650,14 @@ const tooWeak = p => { if (strength(p).weak) throw new Error('Mot de passe trop 
 
 // Photos choisies pour une nouvelle fiche : aperçu, ordre et retrait avant l'envoi.
 let picks = [];
+const notes = new Map();
 function showPicks() {
   const box = dlg.querySelector('.cp-picks');
   if (!box) return;
   box.innerHTML = picks.map((f, i) => `<span class="cp-pick"><img src="${esc(URL.createObjectURL(f))}" alt="">
     <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="-1" aria-label="Avancer">◀</button>
     <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="1" aria-label="Reculer">▶</button>
-    <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="0" aria-label="Retirer">✕</button>${i ? '' : '<b>★ couverture</b>'}</span>`).join('');
+    <button type="button" class="lc-car-btn" data-pk="${i}" data-dir="0" aria-label="Retirer">✕</button>${i ? '' : '<b>★ couverture</b>'}${notes.has(f) ? `<i style="display:block;color:#ffb020;font-size:11px;max-width:150px">⚠ ${esc(notes.get(f))}</i>` : ''}</span>`).join('');
 }
 
 async function upload(files, progress) {
@@ -744,11 +758,20 @@ dlg.addEventListener('input', e => {
   }
 });
 
-dlg.addEventListener('change', e => {
+dlg.addEventListener('change', async e => {
   if (e.target.name === 'photos') {
-    picks = [...picks, ...e.target.files].slice(0, 8);
+    const incoming = [...e.target.files], bad = [];
     e.target.value = '';
+    for (const f of incoming) {
+      const b = await createImageBitmap(f).catch(() => null);
+      if (!b) { bad.push(`${f.name} : format illisible (utilise un JPG ou un PNG)`); continue; }
+      if (Math.max(b.width, b.height) < 1000) notes.set(f, `${b.width}×${b.height} px : risque d’être pixelisée`);
+      picks.push(f);
+    }
+    picks = picks.slice(0, 8);
     showPicks();
+    const msgBox = dlg.querySelector('.cp-picks-msg');
+    if (msgBox) msgBox.textContent = bad.join(' · ');
   }
   if (e.target.name === 'insta_on') {
     const field = e.target.form.elements.insta;

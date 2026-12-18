@@ -5,6 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+let sel = new Set(), journal = [];
 let trash = [], backups = [], accepted = [], groupe = '', usage = null;
 let ann = { texte: '', actif: false };
 let comptes = [], vehicles = [], signals = [], tab = 'comptes', f = { q: '', status: '', user: '' };
@@ -17,6 +18,7 @@ async function load() {
   if (!session) return void (msg.textContent = 'Connecte-toi avec ton compte admin (bouton en haut à droite).');
   if (!(await sb.rpc('is_admin')).data) return void (msg.textContent = 'Accès réservé.');
   msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
+  journal = (await sb.from('journal').select('*').order('cree', { ascending: false }).limit(200)).data || [];
   accepted = (await sb.from('acceptations').select('user_id,accepte_le')).data || [];
   groupe = (await sb.from('groupe').select('url').eq('id', 1)).data?.[0]?.url || '';
   usage = (await sb.rpc('admin_stockage')).data?.[0] || null;
@@ -52,9 +54,9 @@ const run = async (job, ok) => { const { error } = await job; if (error) return 
 function render() {
   app.textContent = '';
   const open = signals.filter(s => !s.traite).length;
-  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes']]
+  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes'], ['journal', 'Journal']]
     .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } }))));
-  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : reports());
+  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : tab === 'journal' ? log() : reports());
 }
 
 function table(head, rows) {
@@ -91,8 +93,24 @@ function cars() {
     h('input', { type: 'search', placeholder: 'Rechercher (modèle, pseudo, e-mail)', value: f.q, oninput: e => { f.q = e.target.value; const pos = e.target.selectionStart; render(); const i = app.querySelector('input'); i.focus(); i.setSelectionRange(pos, pos); } }),
     h('select', { onchange: e => { f.status = e.target.value; render(); } }, ...[['', 'Tous les statuts'], ...Object.entries(label)].map(([v, t]) => h('option', { value: v, textContent: t, selected: f.status === v }))));
   tools.append(h('button', { textContent: 'Exporter en tableur', onclick: () => window.LC_CSV?.() }));
+  const bulk = (label, job) => h('button', { textContent: label, onclick: async e => {
+    if (!sel.size) return alert('Coche d’abord des lignes.');
+    if (e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
+    const ids = [...sel];
+    sel = new Set();
+    try { await job(ids); } catch (err) { alert(err.message); }
+    await load();
+  } });
+  const check = (done) => async ids => { const { error } = await done(ids); if (error) throw new Error(error.message); };
+  tools.append(h('span', { textContent: `${sel.size} cochée(s)` }),
+    h('button', { textContent: 'Tout cocher', onclick: () => { list.forEach(v => sel.add(v.id)); render(); } }),
+    h('button', { textContent: 'Tout décocher', onclick: () => { sel = new Set(); render(); } }),
+    bulk('Publier la sélection', check(ids => SB().from('vehicles').update({ status: 'approved' }).in('id', ids))),
+    bulk('Refuser la sélection', check(ids => SB().from('vehicles').update({ status: 'rejected', featured: false }).in('id', ids))),
+    bulk('Corbeille', async ids => { for (const id of ids) { const { error } = await SB().rpc('supprimer_vehicule', { vid: id }); if (error) throw new Error(error.message); } }));
   if (f.user) tools.append(h('button', { textContent: `Compte : ${email(f.user)} ✕`, onclick: () => { f.user = ''; render(); } }));
   const rows = list.map(v => h('tr', {},
+    h('td', {}, h('input', { type: 'checkbox', checked: sel.has(v.id), onchange: e => { e.target.checked ? sel.add(v.id) : sel.delete(v.id); } })),
     h('td', {}, h('img', { src: photo(v.photos[0]), alt: '' })),
     h('td', { textContent: v.data.nom }), h('td', { textContent: v.data.owner || '—' }), h('td', { textContent: email(v.user_id) }),
     h('td', { textContent: day(v.created_at) }),
@@ -106,7 +124,15 @@ function cars() {
         if (e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
         run(SB().rpc('supprimer_vehicule', { vid: v.id }));
       } }))));
-  return h('div', {}, tools, table(['', 'Modèle', 'Pseudo', 'Compte', 'Date', 'État', ''], rows));
+  return h('div', {}, tools, table(['', '', 'Modèle', 'Pseudo', 'Compte', 'Date', 'État', ''], rows));
+}
+
+function log() {
+  if (!journal.length) return h('p', { textContent: 'Rien à afficher pour le moment (le journal se remplit après l’exécution de suite5.sql).' });
+  return h('div', {}, h('p', { textContent: 'Les 200 dernières actions.' }),
+    table(['Date', 'Qui', 'Action', 'Cible', 'Détail'], journal.map(j => h('tr', {},
+      h('td', { textContent: new Date(j.cree).toLocaleString('fr-FR') }), h('td', { textContent: j.acteur ? email(j.acteur) : 'système' }),
+      h('td', { textContent: j.action }), h('td', { textContent: j.cible || '' }), h('td', { textContent: j.detail || '' })))));
 }
 
 function bin() {
