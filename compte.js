@@ -44,7 +44,7 @@ function renderCaptcha() {
 const needCaptcha = () => { if (TURNSTILE && !captchaToken) throw new Error('Coche la case de vérification.'); };
 
 async function exportCsv() {
-  const rows = check(await sb.from('vehicles').select('*').order('created_at', { ascending: false }));
+  const rows = check(await sb.from('vehicles').select('*').is('supprime_le', null).order('created_at', { ascending: false }));
   const comptes = (await sb.rpc('admin_comptes')).data || [];
   const mail = id => comptes.find(c => c.user_id === id)?.email || '';
   const cell = t => { let s = String(t ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
@@ -73,11 +73,11 @@ async function banner() {
   document.body.prepend(b);
 }
 
-let allVeh = [];
+let allVeh = [], lastAuto = 0;
 const likesOf = id => Number(totals.find(t => t.cle === id)?.n || 0);
 const lastBackup = () => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } };
 function backupNotice() {
-  const t = lastBackup(), days = Math.floor((Date.now() - t) / 864e5);
+  const t = Math.max(lastBackup(), lastAuto), days = Math.floor((Date.now() - t) / 864e5);
   if (t && days < 30) return '';
   return `<p style="color:#ff5a1f">⚠ ${t ? `Dernière sauvegarde il y a ${days} jours` : 'Aucune sauvegarde faite depuis cet appareil'}. Pense à cliquer sur « Sauvegarder les données ».</p>`;
 }
@@ -104,6 +104,9 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-sim{margin:0 22px 16px;color:#8b8b90;font:11px 'JetBrains Mono',monospace}.cp-sim b{display:block;margin-bottom:8px}
+.cp-sim-btn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0;background:none;border:1px solid rgba(242,240,234,.12);color:#f2f0ea;padding:6px;cursor:pointer;text-align:left;font:12px Inter,sans-serif}
+.cp-sim-btn img{height:34px;width:48px;object-fit:cover}.cp-strength{font:11px 'JetBrains Mono',monospace;min-height:16px}
 .cp-annonce{position:relative;background:#ff5a1f;color:#0a0a0b;text-align:center;padding:10px 44px;font:700 13px 'JetBrains Mono',monospace}
 .cp-annonce button{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:0;color:#0a0a0b;font-size:20px;cursor:pointer}
 .cp-open{position:relative}.cp-open.cp-fixed{position:fixed}
@@ -166,7 +169,7 @@ async function start() {
   window.LC_SB = sb;
   sb.auth.onAuthStateChange(event => {
     if (event !== 'PASSWORD_RECOVERY') return;
-    dlg.innerHTML = `<h3>Nouveau mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" required>
+    dlg.innerHTML = `<h3>Nouveau mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" required><div class="cp-strength"></div>
       <button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
     if (!dlg.open) dlg.showModal();
   });
@@ -178,7 +181,7 @@ async function start() {
 async function refresh() {
   user = (await sb.auth.getSession()).data.session?.user;
   admin = user ? !!(await sb.rpc('is_admin')).data : false;
-  const all = check(await sb.from('vehicles').select('*').order('created_at'));
+  const all = check(await sb.from('vehicles').select('*').is('supprime_le', null).order('created_at'));
   props = user ? (await sb.from('propositions').select('*')).data || [] : [];
   mine = user ? ((await sb.from('likes').select('cle')).data || []).map(x => x.cle) : [];
   totals = (await sb.rpc('total_likes')).data || [];
@@ -193,6 +196,8 @@ async function refresh() {
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   allVeh = all;
+  lastAuto = 0;
+  if (admin) try { lastAuto = new Date((await sb.from('sauvegardes').select('cree').order('cree', { ascending: false }).limit(1)).data?.[0]?.cree || 0).getTime(); } catch (e) {}
   profile = user ? (await sb.from('profils').select('*').eq('user_id', user.id)).data?.[0] || null : null;
   const approved = all.filter(v => v.status === 'approved');
   const modifs = (await sb.from('modifs').select('*')).data || [];
@@ -202,6 +207,7 @@ async function refresh() {
   editButtons(approved);
   fichePhotos();
   socials();
+  similars();
   likeButtons();
   signalButtons();
   arrows();
@@ -379,6 +385,30 @@ function reportForm(key) {
   dlg.showModal();
 }
 
+function similars() {
+  const cards = [...document.querySelectorAll('.lc-car')].map(card => {
+    const id = card.querySelector('[onclick]')?.getAttribute('onclick').match(/modal-[\w-]+/)?.[0];
+    const name = card.querySelector('.lc-car-name')?.textContent.trim() || '';
+    return { card, name, fiche: card.fiche || (id && document.getElementById(id)), words: name.toLowerCase().split(/\s+/) };
+  }).filter(c => c.fiche);
+  cards.forEach(c => {
+    c.fiche.querySelector('.cp-sim')?.remove();
+    const score = o => (o.words[0] === c.words[0] ? 1 : 0) + (o.words[1] && o.words[1] === c.words[1] ? 1 : 0);
+    const seen = new Set([c.fiche]);
+    const list = cards.filter(o => o.fiche !== c.fiche && score(o)).sort((a, b) => score(b) - score(a))
+      .filter(o => !seen.has(o.fiche) && seen.add(o.fiche)).slice(0, 3);
+    if (!list.length || !c.fiche.querySelector('.lc-modal-specs')) return;
+    const box = el('div', '<b>Voitures similaires</b>', 'cp-sim');
+    list.forEach(o => {
+      const b = el('button', `<img src="${esc(o.card.querySelector('.lc-car-photo img')?.getAttribute('src') || '')}" alt=""><span>${esc(o.name)}</span>`, 'cp-sim-btn');
+      b.type = 'button';
+      b.onclick = () => { c.fiche.close(); o.fiche.showModal(); };
+      box.append(b);
+    });
+    c.fiche.querySelector('.lc-modal-specs').after(box);
+  });
+}
+
 function socials() {
   document.querySelectorAll('.lc-modal-owner b').forEach(b => {
     const own = b.parentElement.dataset.insta;
@@ -479,7 +509,7 @@ async function panel() {
   picks = [];
   if (!user) {
     dlg.innerHTML = `<h3>Mon compte</h3><form><input name="email" type="email" placeholder="E-mail" required>
-      <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required>
+      <input name="password" type="password" placeholder="Mot de passe (8 caractères min.)" minlength="8" required><div class="cp-strength"></div>
       <div class="cp-captcha"></div><button class="lc-car-btn" value="in">Se connecter</button><button class="lc-car-btn" value="up">Créer un compte</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-forgot>Mot de passe oublié</button><button class="lc-car-btn" data-close>Fermer</button>
       <p><a href="confidentialite.html" style="color:#ff5a1f">Comment mes données sont utilisées</a></p>`;
@@ -501,7 +531,7 @@ async function panel() {
       ${admin ? '' : favorites()}
       <h3>Mon profil</h3><form class="cp-profile"><input name="pseudo" placeholder="Mon pseudo" maxlength="40" value="${esc(profile?.pseudo)}"><input name="insta" placeholder="Mon Instagram (pseudo ou lien)" maxlength="120" value="${esc(profile?.insta)}"><button class="lc-car-btn">Enregistrer mon profil</button></form><p class="cp-profile-msg"></p>
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
-      <form><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
+      <form class="cp-add"><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
         <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40" value="${esc(profile?.pseudo)}">
         <label><input type="checkbox" name="insta_on" ${profile?.insta ? 'checked' : ''}> Afficher mon Instagram sur la fiche</label>
         <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" value="${esc(profile?.insta)}" ${profile?.insta ? 'required' : 'hidden'}><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
@@ -513,6 +543,7 @@ async function panel() {
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
       <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><button class="lc-car-btn" data-csv>Exporter en tableur</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
+  restoreDraft();
 }
 
 // Réduit la photo et retire ses métadonnées (dont la position GPS).
@@ -523,6 +554,34 @@ async function jpeg(file) {
   c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
 }
+
+// Brouillon du formulaire d'ajout, gardé dans ce navigateur.
+const FIELDS = ['nom', 'couleur', 'owner', 'badge', 'stat', 'desc', 'specs', 'insta'];
+const draftKey = () => `lc_brouillon_${user?.id}`;
+function restoreDraft() {
+  const form = dlg.querySelector('form.cp-add');
+  if (!form || !user) return;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(draftKey())); } catch (e) {}
+  if (!d) return;
+  FIELDS.forEach(k => { if (d[k] !== undefined && form.elements[k]) form.elements[k].value = d[k]; });
+  if (d.insta_on !== undefined) {
+    form.elements.insta_on.checked = d.insta_on;
+    form.elements.insta.hidden = !d.insta_on;
+    form.elements.insta.required = d.insta_on;
+  }
+  form.insertAdjacentHTML('afterbegin', '<p style="color:#ff5a1f">Brouillon récupéré : rechoisis tes photos.</p>');
+}
+
+// Solidité du mot de passe.
+const COMMON = /^(password|motdepasse|mot2passe|azerty|qwerty|123456|0000|1111|abcdef|iloveyou|admin|lacollec|bonjour|soleil|marseille)/i;
+function strength(p) {
+  let s = (p.length >= 8) + (p.length >= 12) + (/[a-z]/.test(p) && /[A-Z]/.test(p)) + /\d/.test(p) + /[^A-Za-z0-9]/.test(p);
+  const weak = COMMON.test(p) || /^(.)\1+$/.test(p) || (/^\d+$/.test(p) && p.length < 12);
+  if (weak) s = 0;
+  return { weak, label: s <= 2 ? 'Faible' : s === 3 ? 'Moyen' : 'Fort', color: s <= 2 ? '#ff6b6b' : s === 3 ? '#ffb020' : '#7fd18b' };
+}
+const tooWeak = p => { if (strength(p).weak) throw new Error('Mot de passe trop courant : choisis-en un plus original.'); };
 
 // Photos choisies pour une nouvelle fiche : aperçu, ordre et retrait avant l'envoi.
 let picks = [];
@@ -580,10 +639,12 @@ dlg.addEventListener('submit', async e => {
       return say('Merci, ton signalement a été envoyé.');
     }
     if (form.classList.contains('cp-pass')) {
+      tooWeak(f.password);
       check(await sb.auth.updateUser({ password: f.password }));
       say('Mot de passe modifié.');
     } else if (!user) {
       const auth = button.value === 'up' ? 'signUp' : 'signInWithPassword';
+      if (button.value === 'up') tooWeak(f.password);
       needCaptcha();
       check(await sb.auth[auth]({ email: f.email, password: f.password, options: TURNSTILE ? { captchaToken } : undefined }));
       await refresh();
@@ -604,12 +665,30 @@ dlg.addEventListener('submit', async e => {
       } else delete f.insta;
       delete f.insta_on;
       check(await sb.from('vehicles').insert({ data: f, photos, status: admin ? 'approved' : 'pending' }));
+      try { localStorage.removeItem(draftKey()); } catch (err) {}
     }
     if (!form.classList.contains('cp-pass')) await panel();
     if (user && !admin && !form.classList.contains('cp-pass')) say('Ta demande est suivie dans « Mes véhicules ».');
   } catch (err) { say(msg(err)); }
   if (TURNSTILE && !user) { captchaToken = ''; window.turnstile?.reset(); }
   button.disabled = false;
+});
+
+dlg.addEventListener('input', e => {
+  const form = e.target.closest?.('form.cp-add');
+  if (form && user) {
+    const d = {};
+    FIELDS.forEach(k => d[k] = form.elements[k]?.value ?? '');
+    d.insta_on = form.elements.insta_on.checked;
+    try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (err) {}
+  }
+  if (e.target.name === 'password') {
+    const box = e.target.parentElement.querySelector('.cp-strength');
+    if (!box) return;
+    const r = strength(e.target.value);
+    box.textContent = e.target.value ? `Solidité : ${r.label}` : '';
+    box.style.color = r.color;
+  }
 });
 
 dlg.addEventListener('change', e => {
@@ -664,7 +743,7 @@ dlg.addEventListener('click', async e => {
     if ('csv' in b.dataset) return await exportCsv();
     if ('back' in b.dataset) return panel();
     if ('pass' in b.dataset) {
-      dlg.innerHTML = '<h3>Changer mon mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" required><button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-back>Retour</button>';
+      dlg.innerHTML = '<h3>Changer mon mot de passe</h3><form class="cp-pass"><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" required><div class="cp-strength"></div><button class="lc-car-btn">Enregistrer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-back>Retour</button>';
       return;
     }
     if ('out' in b.dataset) { await sb.auth.signOut(); await refresh(); return panel(); }
@@ -685,8 +764,7 @@ dlg.addEventListener('click', async e => {
     if (!action) return;
     if (action === 'delete') {
       if (b.textContent !== 'Confirmer') return void (b.textContent = 'Confirmer');
-      const [row] = check(await sb.from('vehicles').delete().eq('id', id).select());
-      if (row) await sb.storage.from('photos').remove(row.photos);
+      check(await sb.rpc('supprimer_vehicule', { vid: id }));
     } else {
       check(await sb.from('vehicles').update({ status: action === 'home' ? 'approved' : action, featured: action === 'home' }).eq('id', id));
     }

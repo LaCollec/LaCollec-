@@ -5,6 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+let trash = [], backups = [];
 let ann = { texte: '', actif: false };
 let comptes = [], vehicles = [], signals = [], tab = 'comptes', f = { q: '', status: '', user: '' };
 
@@ -15,18 +16,29 @@ async function load() {
   app.textContent = '';
   if (!session) return void (msg.textContent = 'Connecte-toi avec ton compte admin (bouton en haut à droite).');
   if (!(await sb.rpc('is_admin')).data) return void (msg.textContent = 'Accès réservé.');
-  msg.textContent = oldSave ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
+  msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
+  backups = (await sb.from('sauvegardes').select('id,cree').order('cree', { ascending: false })).data || [];
   ann = (await sb.from('annonce').select('*').eq('id', 1)).data?.[0] || ann;
   const [a, b, c] = await Promise.all([
     sb.rpc('admin_comptes'),
     sb.from('vehicles').select('*').order('created_at', { ascending: false }),
     sb.from('signalements').select('*').order('cree', { ascending: false })]);
   if (a.error || b.error) return void (msg.textContent = (a.error || b.error).message);
-  [comptes, vehicles, signals] = [a.data || [], b.data || [], c.data || []];
+  const everything = b.data || [];
+  [comptes, vehicles, signals] = [a.data || [], everything.filter(v => !v.supprime_le), c.data || []];
+  trash = everything.filter(v => v.supprime_le);
+  // Purge des fiches restées plus de 30 jours dans la corbeille.
+  const old = trash.filter(v => Date.now() - new Date(v.supprime_le) > 30 * 864e5);
+  for (const v of old) {
+    await sb.storage.from('photos').remove(v.photos);
+    await sb.from('vehicles').delete().eq('id', v.id);
+  }
+  trash = trash.filter(v => !old.includes(v));
+  msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
   render();
 }
 const lastSave = (() => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } })();
-const oldSave = !lastSave || Date.now() - lastSave > 30 * 864e5;
+const oldSave = () => (!lastSave || Date.now() - lastSave > 30 * 864e5) && !(backups[0] && Date.now() - new Date(backups[0].cree) < 10 * 864e5);
 document.addEventListener('cp-session', load);
 if (SB()) load();
 
@@ -37,9 +49,9 @@ const run = async (job, ok) => { const { error } = await job; if (error) return 
 function render() {
   app.textContent = '';
   const open = signals.filter(s => !s.traite).length;
-  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['annonce', 'Annonce']]
+  app.append(h('div', { className: 'tabs' }, ...[['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes']]
     .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } }))));
-  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : reports());
+  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : reports());
 }
 
 function table(head, rows) {
@@ -85,12 +97,39 @@ function cars() {
       v.status !== 'approved' ? h('button', { textContent: 'Publier', onclick: () => run(SB().from('vehicles').update({ status: 'approved' }).eq('id', v.id)) }) : null,
       v.status === 'approved' ? h('button', { textContent: 'Dépublier', onclick: () => run(SB().from('vehicles').update({ status: 'rejected', featured: false }).eq('id', v.id)) }) : null,
       v.status === 'approved' ? h('button', { textContent: v.featured ? 'Retirer de l’accueil' : 'Sur l’accueil', onclick: () => run(SB().from('vehicles').update({ featured: !v.featured }).eq('id', v.id)) }) : null,
-      h('button', { textContent: 'Supprimer', onclick: async e => {
+      h('button', { textContent: 'Corbeille', onclick: e => {
+        if (e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
+        run(SB().rpc('supprimer_vehicule', { vid: v.id }));
+      } }))));
+  return h('div', {}, tools, table(['', 'Modèle', 'Pseudo', 'Compte', 'Date', 'État', ''], rows));
+}
+
+function bin() {
+  if (!trash.length) return h('p', { textContent: 'La corbeille est vide. Les fiches y restent 30 jours avant d’être effacées pour de bon.' });
+  return table(['', 'Modèle', 'Compte', 'Supprimée le', 'Reste', ''], trash.map(v => h('tr', {},
+    h('td', {}, h('img', { src: photo(v.photos[0]), alt: '' })),
+    h('td', { textContent: v.data.nom }), h('td', { textContent: email(v.user_id) }), h('td', { textContent: day(v.supprime_le) }),
+    h('td', { textContent: `${Math.max(0, 30 - Math.floor((Date.now() - new Date(v.supprime_le)) / 864e5))} j` }),
+    h('td', {},
+      h('button', { textContent: 'Restaurer', onclick: () => run(SB().from('vehicles').update({ supprime_le: null }).eq('id', v.id)) }),
+      h('button', { textContent: 'Effacer pour de bon', onclick: async e => {
         if (e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
         await SB().storage.from('photos').remove(v.photos);
         run(SB().from('vehicles').delete().eq('id', v.id));
-      } }))));
-  return h('div', {}, tools, table(['', 'Modèle', 'Pseudo', 'Compte', 'Date', 'État', ''], rows));
+      } })))));
+}
+
+function saves() {
+  if (!backups.length) return h('p', { textContent: 'Aucune sauvegarde automatique pour le moment. Elles se font chaque lundi (voir suite3.sql). Les photos ne sont pas incluses.' });
+  return h('div', {}, h('p', { textContent: 'Une copie des fiches est faite chaque lundi (8 conservées). Les photos et les comptes n’y sont pas.' }),
+    table(['Date', ''], backups.map(s => h('tr', {}, h('td', { textContent: new Date(s.cree).toLocaleString('fr-FR') }),
+      h('td', {}, h('button', { textContent: 'Télécharger', onclick: async () => {
+        const { data, error } = await SB().from('sauvegardes').select('contenu').eq('id', s.id);
+        if (error) return alert(error.message);
+        const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data[0].contenu, null, 2)], { type: 'application/json' })), download: `lacollec-auto-${s.cree.slice(0, 10)}.json` });
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } }))))));
 }
 
 function announcement() {
