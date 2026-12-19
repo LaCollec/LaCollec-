@@ -102,6 +102,28 @@ async function exportCsv() {
 window.LC_CSV = () => exportCsv().catch(e => alert(e.message));
 
 // Bandeau d'annonce : n'existe dans la page que s'il y a un texte actif.
+function contactForm() {
+  const anchor = document.getElementById('join');
+  if (!anchor || document.getElementById('contactForm')) return;
+  const sec = el('section', `<h2 class="display">Une question ?</h2><p>Écris-nous : ton message nous arrive par e-mail et on te répond.</p>
+    <form id="contactForm" class="cp-contact"><input name="nom" placeholder="Ton prénom ou pseudo" maxlength="80" required>
+    <input name="email" type="email" placeholder="Ton e-mail" maxlength="120" required>
+    <textarea name="message" rows="4" placeholder="Ton message" minlength="5" maxlength="1000" required></textarea>
+    <input name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px"><button class="lc-cta-btn">Envoyer</button></form>
+    <p class="cp-contact-msg" style="color:#ff5a1f;min-height:20px"></p>`, 'lc-join');
+  anchor.after(sec);
+  const opened = Date.now();
+  sec.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target, f = Object.fromEntries(new FormData(form)), out = sec.querySelector('.cp-contact-msg');
+    if (f.site) { form.reset(); out.textContent = 'Merci, message envoyé !'; return; }
+    if (Date.now() - opened < 3000) { out.textContent = 'Un instant, relis ton message puis renvoie-le.'; return; }
+    const { error } = await sb.from('contacts').insert({ nom: f.nom.trim(), email: f.email.trim(), message: f.message.trim() });
+    out.textContent = error ? (/Trop de messages/.test(error.message) ? error.message : 'Envoi impossible pour le moment, réessaie plus tard.') : 'Merci, message envoyé !';
+    if (!error) form.reset();
+  });
+}
+
 async function banner() {
   const a = (await sb.from('annonce').select('*').eq('id', 1)).data?.[0];
   document.querySelector('.cp-annonce')?.remove();
@@ -116,7 +138,8 @@ async function banner() {
   document.body.prepend(b);
 }
 
-let allVeh = [], lastAuto = 0;
+let allVeh = [], lastAuto = 0, role = null;
+const modLink = () => role === 'moderateur' ? '<p><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de modération</a></p>' : '';
 const likesOf = id => Number(totals.find(t => t.cle === id)?.n || 0);
 const lastBackup = () => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } };
 function backupNotice() {
@@ -147,6 +170,10 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-sold{position:absolute;left:12px;bottom:12px;background:#0a0a0b;color:#ff5a1f;border:1px solid #ff5a1f;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
+.lc-car:has(.cp-sold) .lc-car-photo img{filter:grayscale(.55)}
+.cp-contact{max-width:460px;margin:0 auto;display:grid;gap:10px;text-align:left}
+.cp-contact input,.cp-contact textarea{background:#16161a;color:#f2f0ea;border:1px solid rgba(242,240,234,.12);padding:12px;font:14px Inter,sans-serif}
 .cp-recent{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;padding:20px 20px 50px}.cp-recent .lc-car{flex:0 1 min(88vw,400px);margin:0}
 .cp-sim{margin:0 22px 16px;color:#8b8b90;font:11px 'JetBrains Mono',monospace}.cp-sim b{display:block;margin-bottom:8px}
 .cp-sim-btn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0;background:none;border:1px solid rgba(242,240,234,.12);color:#f2f0ea;padding:6px;cursor:pointer;text-align:left;font:12px Inter,sans-serif}
@@ -219,7 +246,7 @@ async function start() {
   });
   open.onclick = () => { panel(); dlg.showModal(); };
   document.getElementById('joinAccount')?.addEventListener('click', e => { e.preventDefault(); open.click(); });
-  try { await refresh(); banner(); } catch (err) { down(); }
+  try { await refresh(); banner(); contactForm(); } catch (err) { down(); }
 }
 
 async function refresh() {
@@ -240,6 +267,7 @@ async function refresh() {
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   allVeh = all;
+  role = user ? (await sb.rpc('mon_role')).data : null;
   groupUrl = user ? (await sb.from('groupe').select('url').eq('id', 1)).data?.[0]?.url || '' : '';
   lastAuto = 0;
   if (admin) try { lastAuto = new Date((await sb.from('sauvegardes').select('cree').order('cree', { ascending: false }).limit(1)).data?.[0]?.cree || 0).getTime(); } catch (e) {}
@@ -273,7 +301,7 @@ function show(list) {
     const ownerFiche = !ig ? owner : d.owner ? ` — Propriétaire : <a ${ig}><b>${esc(d.owner)}</b></a>` : ` — <a ${ig}><b>Instagram</b></a>`;
     const card = el('div', `
       <div class="lc-car-photo" style="--tint:#2a2a2e"><img src="${esc(photo(v.photos[0]))}" alt="${name}">
-        <div class="lc-car-badge">${esc(d.badge)}</div>${Date.now() - new Date(v.created_at) < 21 * 864e5 ? '<span class="cp-new">Nouveau</span>' : ''}</div>
+        <div class="lc-car-badge">${esc(d.badge)}</div>${d.vendue ? '<span class="cp-sold">Vendue</span>' : ''}${Date.now() - new Date(v.created_at) < 21 * 864e5 ? '<span class="cp-new">Nouveau</span>' : ''}</div>
       <div class="lc-car-body">
         <div class="lc-car-name display">${name}</div>
         <div class="lc-car-owner mono">${esc(d.couleur)}${owner}</div>
@@ -286,7 +314,7 @@ function show(list) {
       <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
       <div class="lc-modal-head">
         <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close">&times;</button></form>
-        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${ownerFiche}</div></div>
+        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${ownerFiche}${d.vendue ? ' · <span style="color:#ff5a1f">Vendue</span>' : ''}</div></div>
       <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
         .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
       'lc-modal cp-added');
@@ -329,7 +357,7 @@ function apply({ cle, data: d, masque }) {
     set(card, '.lc-car-desc', d.desc); set(card, '.lc-car-stat', d.stat);
     for (const [root, sel, sep] of [[card, '.lc-car-owner', ' · '], [fiche, '.lc-modal-owner', ' — ']]) {
       const n = root.querySelector(sel);
-      if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '');
+      if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '') + (d.vendue && sel.includes('modal') ? ' · <span style="color:#ff5a1f">Vendue</span>' : '');
     }
     if (d.photos?.length) {
       card.dataset.ph = '1';
@@ -340,6 +368,8 @@ function apply({ cle, data: d, masque }) {
       fiche.querySelector('.cp-gal')?.remove();
       fiche.querySelector('.lc-modal-band').after(el('div', d.photos.map(p => `<img src="${esc(photo(p))}" alt="" loading="lazy">`).join(''), 'cp-gal'));
     }
+    card.querySelector('.cp-sold')?.remove();
+    if (d.vendue) card.querySelector('.lc-car-photo')?.append(el('span', 'Vendue', 'cp-sold'));
     const ig = fiche.querySelector('.lc-modal-owner');
     if (ig) ig.dataset.insta = /^[A-Za-z0-9._]{1,30}$/.test(d.insta || '') ? d.insta : '';
     const specs = fiche.querySelector('.lc-modal-specs');
@@ -374,7 +404,7 @@ function editButtons(approved) {
     const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
     const imgs = fiche.querySelectorAll('.lc-gallery img, .cp-gal img');
     const pseudo = (card.fiche?.querySelector('.lc-modal-owner')?.dataset.insta) || (INSTA[owner.trim().toLowerCase()] || '').split('/')[3] || '';
-    const d = { insta: pseudo, keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
+    const d = { vendue: !!card.querySelector('.cp-sold'), insta: pseudo, keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
         .map(x => x.startsWith(URL_SB) ? decodeURI(x.split('/public/photos/')[1]) : x), nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
       stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
@@ -435,7 +465,10 @@ function signalButtons() {
     const b = el('button', 'Signaler cette fiche', 'cp-report');
     b.type = 'button';
     b.onclick = () => user ? reportForm(key) : (dlg.innerHTML = '<h3>Signaler</h3><p>Connecte-toi pour signaler une fiche.</p><button class="lc-car-btn" data-close>Fermer</button>', dlg.showModal());
-    f.append(b);
+    const p = el('button', 'Imprimer la fiche', 'cp-report');
+    p.type = 'button';
+    p.onclick = () => printSheet(f);
+    f.append(p, b);
   });
 }
 
@@ -446,6 +479,33 @@ function reportForm(key) {
     <textarea name="detail" rows="3" maxlength="400" placeholder="Précise si besoin"></textarea>
     <button class="lc-car-btn">Envoyer</button></form><p class="cp-msg"></p><button class="lc-car-btn" data-close>Fermer</button>`;
   dlg.showModal();
+}
+
+async function printSheet(fiche) {
+  try { await qrReady(); } catch (e) {}
+  const t = s => fiche.querySelector(s)?.textContent.trim() || '';
+  const key = fiche.dataset.key || fiche.id;
+  const src = fiche.querySelector('.lc-gallery img, .cp-gal img, .cp-solo img')?.getAttribute('src');
+  let qr = '';
+  if (window.qrcode && key) { const q = qrcode(0, 'M'); q.addData(`${new URL('garage.html', location.href).href}#v=${encodeURIComponent(key)}`); q.make(); qr = q.createDataURL(6, 4); }
+  const rows = [...fiche.querySelectorAll('.lc-spec-row')].map(r => `<tr><td>${esc(r.children[0].textContent)}</td><th>${esc(r.children[1].textContent)}</th></tr>`).join('');
+  const w = window.open('', '_blank');
+  if (!w) return alert('Autorise les fenêtres pop-up pour imprimer la fiche.');
+  w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(t('.lc-modal-name'))} · LA COLLEC'</title><style>
+    @page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font:14px/1.5 Arial,sans-serif;color:#0a0a0b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .top{background:#0a0a0b;color:#f2f0ea;padding:14px 18px;display:flex;justify-content:space-between;font:700 18px Impact,'Arial Narrow',sans-serif;letter-spacing:.05em;border-bottom:6px solid #ff5a1f}.top b{color:#ff5a1f}
+    img.photo{display:block;width:100%;height:105mm;object-fit:cover}h1{font:400 34px Impact,'Arial Narrow',sans-serif;text-transform:uppercase;margin:14px 0 2px}
+    .own{color:#555;margin:0 0 10px}table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid #ccc;text-align:left}td{color:#555}
+    .foot{display:flex;align-items:center;gap:14px;margin-top:16px;font-size:12px;color:#555}.foot img{width:90px}</style></head><body>
+    <div class="top"><span>LA <b>COLLEC'</b></span><span>${esc(t('.lc-modal-band span:last-child'))}</span></div>
+    ${src ? `<img class="photo" src="${esc(new URL(src, location.href).href)}" alt="">` : ''}
+    <h1>${esc(t('.lc-modal-name'))}</h1><p class="own">${esc(t('.lc-modal-owner'))}</p><table>${rows}</table>
+    <div class="foot">${qr ? `<img src="${qr}" alt="">` : ''}<span>Scanne pour voir la fiche en ligne<br>lacollec.github.io/LaCollec-</span></div>
+    </body></html>`);
+  w.document.close();
+  const go = () => w.print();
+  const pic = w.document.querySelector('img.photo');
+  if (pic && !pic.complete) { pic.onload = pic.onerror = () => setTimeout(go, 200); } else setTimeout(go, 300);
 }
 
 function similars() {
@@ -549,6 +609,7 @@ function edit(d, onSave, hidden, max = 15) {
     ${input('nom', 'Modèle')}${input('couleur', 'Couleur · année')}${input('owner', 'Propriétaire')}
     ${input('badge', 'Badge')}${input('stat', 'Chiffre clé')}
     ${input('insta', 'Instagram (pseudo ou lien, vide = aucun)')}
+    <label><input type="checkbox" name="vendue" ${d.vendue ? 'checked' : ''}> Voiture vendue (la fiche reste en ligne avec un badge)</label>
     Description<textarea name="desc" rows="3">${esc(d.desc)}</textarea>
     Fiche technique<textarea name="specs" rows="9">${esc(d.specs)}</textarea>
     <div class="cp-thumbs">${thumbs()}</div>Ajouter des photos <input type="file" name="more" accept="image/*" multiple>
@@ -593,7 +654,7 @@ async function panel() {
         ${!admin ? `<button class="lc-car-btn" data-mine="${v.id}">Modifier</button>` : ''}
         ${proposal(v)}${v.status === 'approved' ? `<button class="lc-car-btn" data-sticker="${v.id}">Autocollant QR</button>` : ''}<button class="lc-car-btn" data-id="${v.id}" data-do="delete">Supprimer</button></div>`).join('') || (admin ? '<p>Rien pour le moment.</p>' : guide)}
       ${admin ? '' : favorites()}
-      ${groupLink()}
+      ${groupLink()}${modLink()}
       <h3>Mon profil</h3><form class="cp-profile"><input name="pseudo" placeholder="Mon pseudo" maxlength="40" value="${esc(profile?.pseudo)}"><input name="insta" placeholder="Mon Instagram (pseudo ou lien)" maxlength="120" value="${esc(profile?.insta)}"><button class="lc-car-btn">Enregistrer mon profil</button></form><p class="cp-profile-msg"></p>
       <h3>${admin ? 'Ajouter une voiture' : 'Proposer mon véhicule'}</h3>
       <form class="cp-add"><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
@@ -679,6 +740,7 @@ dlg.addEventListener('submit', async e => {
     try {
       const { masque, more, ...data } = f;
       data.insta = insta(f.insta);
+      if (f.vendue) data.vendue = true; else delete data.vendue;
       if (f.insta.trim() && !data.insta) throw new Error('Pseudo ou lien Instagram invalide.');
       const files = [...form.elements.more.files];
       if (shots.length + files.length > limit) throw new Error(`${limit} photos maximum.`);
