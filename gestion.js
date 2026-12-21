@@ -5,6 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
+let badgesList = [];
 let sel = new Set(), journal = [], role = null, mods = [], contacts = [], inactive = false;
 let trash = [], backups = [], accepted = [], groupe = '', usage = null;
 let ann = { texte: '', actif: false };
@@ -26,6 +27,7 @@ async function load() {
     return render();
   }
   mods = (await sb.rpc('admin_moderateurs')).data || [];
+  badgesList = (await sb.from('badges').select('*')).data || [];
   contacts = (await sb.from('contacts').select('*').order('cree', { ascending: false })).data || [];
   msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
   journal = (await sb.from('journal').select('*').order('cree', { ascending: false }).limit(200)).data || [];
@@ -106,6 +108,12 @@ function accountsTable(comptes) {
       h('td', {}, c.bloque ? tag('blocked', 'Bloqué') : tag('approved', 'Actif')),
       h('td', {},
         h('button', { textContent: 'Ses véhicules', onclick: () => { tab = 'vehicules'; f = { q: '', status: '', user: c.user_id }; render(); } }),
+        h('button', { textContent: badgesList.find(b => b.user_id === c.user_id) ? 'Badge ✔' : 'Badge', onclick: () => {
+          const cur = badgesList.find(b => b.user_id === c.user_id)?.titre || '';
+          const t = prompt('Badge à afficher dans le garage de ce membre (vide pour le retirer) :', cur);
+          if (t === null) return;
+          run(t.trim() ? SB().from('badges').upsert({ user_id: c.user_id, titre: t.trim().slice(0, 40) }) : SB().from('badges').delete().eq('user_id', c.user_id));
+        } }),
         c.bloque
           ? h('button', { textContent: 'Débloquer', onclick: () => run(SB().rpc('admin_debloquer', { cible: c.user_id })) })
           : h('button', { textContent: 'Bloquer', onclick: () => {

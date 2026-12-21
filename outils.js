@@ -205,6 +205,9 @@ function update() {
     const total = theirs.reduce((s, c) => s + (power(c) || 0), 0);
     head.innerHTML = '<h3></h3><a class="lc-back-link" href="#">Voir tout le garage</a>';
     head.firstChild.textContent = `Le garage de ${who} · ${theirs.length} voiture(s) · ${total} ch cumulés`;
+    const dates = theirs.map(c => c.dataset.created).filter(Boolean).sort();
+    const extra = [theirs.map(c => c.dataset.badge).find(Boolean), dates.length ? `membre depuis ${new Date(dates[0]).getFullYear()}` : ''].filter(Boolean);
+    if (extra.length) head.firstChild.textContent += ` · ${extra.join(' · ')}`;
     const link = theirs.map(c => fiche(c)?.querySelector('.lc-modal-owner a')?.href).find(Boolean);
     if (link) head.append(Object.assign(document.createElement('a'), { className: 'lc-back-link', href: link, target: '_blank', rel: 'noopener noreferrer', textContent: 'Son Instagram' }));
   }

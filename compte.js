@@ -138,7 +138,8 @@ async function banner() {
   document.body.prepend(b);
 }
 
-let allVeh = [], lastAuto = 0, role = null;
+let allVeh = [], lastAuto = 0, role = null, badges = [];
+const creditHtml = d => /^[A-Za-z0-9._]{1,30}$/.test(d.credit || '') ? `<br><span class="cp-credit">Photo : <a href="https://www.instagram.com/${d.credit}/" target="_blank" rel="noopener noreferrer">@${d.credit}</a></span>` : '';
 const modLink = () => role === 'moderateur' ? '<p><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de modération</a></p>' : '';
 const likesOf = id => Number(totals.find(t => t.cle === id)?.n || 0);
 const lastBackup = () => { try { return +localStorage.getItem('lc_sauvegarde') || 0; } catch (e) { return 0; } };
@@ -170,6 +171,7 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.cp-credit{color:#8b8b90;font-size:11px}.cp-credit a{color:#ff5a1f}
 .cp-sold{position:absolute;left:12px;bottom:12px;background:#0a0a0b;color:#ff5a1f;border:1px solid #ff5a1f;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
 .lc-car:has(.cp-sold) .lc-car-photo img{filter:grayscale(.55)}
 .cp-contact{max-width:460px;margin:0 auto;display:grid;gap:10px;text-align:left}
@@ -267,6 +269,7 @@ async function refresh() {
   open.classList.toggle('cp-dot', news.size > 0);
   open.title = news.size ? 'Du nouveau sur tes véhicules' : '';
   allVeh = all;
+  badges = (await sb.from('badges').select('*')).data || [];
   role = user ? (await sb.rpc('mon_role')).data : null;
   groupUrl = user ? (await sb.from('groupe').select('url').eq('id', 1)).data?.[0]?.url || '' : '';
   lastAuto = 0;
@@ -314,13 +317,14 @@ function show(list) {
       <div class="cp-gal">${v.photos.map(p => `<img src="${esc(photo(p))}" alt="${name}" loading="lazy">`).join('')}</div>
       <div class="lc-modal-head">
         <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close">&times;</button></form>
-        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${ownerFiche}${d.vendue ? ' · <span style="color:#ff5a1f">Vendue</span>' : ''}</div></div>
+        <div class="lc-modal-name">${name}</div><div class="lc-modal-owner">${esc(d.couleur)}${ownerFiche}${d.vendue ? ' · <span style="color:#ff5a1f">Vendue</span>' : ''}${creditHtml(d)}</div></div>
       <div class="lc-modal-specs">${String(d.specs || '').split('\n').map(l => l.split(':'))
         .filter(s => s[1]?.trim()).map(([k, ...r]) => `<div class="lc-spec-row"><span>${esc(k)}</span><span>${esc(r.join(':'))}</span></div>`).join('')}</div>`,
       'lc-modal cp-added');
     card.dataset.id = v.id;
     card.querySelector('.lc-car-btn').onclick = () => fiche.showModal();
     fiche.dataset.key = v.id;
+    card.dataset.badge = badges.find(b => b.user_id === v.user_id)?.titre || '';
     card.dataset.uid = v.user_id;
     card.dataset.created = v.created_at;
     card.fiche = fiche;
@@ -357,7 +361,7 @@ function apply({ cle, data: d, masque }) {
     set(card, '.lc-car-desc', d.desc); set(card, '.lc-car-stat', d.stat);
     for (const [root, sel, sep] of [[card, '.lc-car-owner', ' · '], [fiche, '.lc-modal-owner', ' — ']]) {
       const n = root.querySelector(sel);
-      if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '') + (d.vendue && sel.includes('modal') ? ' · <span style="color:#ff5a1f">Vendue</span>' : '');
+      if (n) n.innerHTML = esc(d.couleur) + (d.owner ? `${sep}Propriétaire : <b>${esc(d.owner)}</b>` : '') + (d.vendue && sel.includes('modal') ? ' · <span style="color:#ff5a1f">Vendue</span>' : '') + (sel.includes('modal') ? creditHtml(d) : '');
     }
     if (d.photos?.length) {
       card.dataset.ph = '1';
@@ -404,7 +408,7 @@ function editButtons(approved) {
     const [couleur, owner = ''] = text(card, '.lc-car-owner').split(/\s*[·—]\s*Propriétaire\s*:\s*/);
     const imgs = fiche.querySelectorAll('.lc-gallery img, .cp-gal img');
     const pseudo = (card.fiche?.querySelector('.lc-modal-owner')?.dataset.insta) || (INSTA[owner.trim().toLowerCase()] || '').split('/')[3] || '';
-    const d = { vendue: !!card.querySelector('.cp-sold'), insta: pseudo, keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
+    const d = { credit: (card.fiche?.querySelector('.cp-credit a') || document.getElementById(id)?.querySelector('.cp-credit a'))?.textContent.replace('@', '') || '', vendue: !!card.querySelector('.cp-sold'), insta: pseudo, keep: card.dataset.ph, photos: (card.querySelector('.lc-car-photo').photos || [...(imgs.length ? imgs : card.querySelectorAll('.lc-car-photo img'))].map(i => i.getAttribute('src')))
         .map(x => x.startsWith(URL_SB) ? decodeURI(x.split('/public/photos/')[1]) : x), nom: text(card, '.lc-car-name'), couleur, owner, badge: text(card, '.lc-car-badge'),
       stat: text(card, '.lc-car-stat'), desc: text(card, '.lc-car-desc'),
       specs: [...fiche.querySelectorAll('.lc-spec-row')].map(r => [...r.children].map(x => x.textContent.trim()).join(' : ')).join('\n') };
@@ -608,7 +612,7 @@ function edit(d, onSave, hidden, max = 15) {
   dlg.innerHTML = `<h3>Modifier la fiche</h3><form class="cp-edit-form">
     ${input('nom', 'Modèle')}${input('couleur', 'Couleur · année')}${input('owner', 'Propriétaire')}
     ${input('badge', 'Badge')}${input('stat', 'Chiffre clé')}
-    ${input('insta', 'Instagram (pseudo ou lien, vide = aucun)')}
+    ${input('insta', 'Instagram (pseudo ou lien, vide = aucun)')}${input('credit', 'Crédit photo : Instagram du photographe (facultatif)')}
     <label><input type="checkbox" name="vendue" ${d.vendue ? 'checked' : ''}> Voiture vendue (la fiche reste en ligne avec un badge)</label>
     Description<textarea name="desc" rows="3">${esc(d.desc)}</textarea>
     Fiche technique<textarea name="specs" rows="9">${esc(d.specs)}</textarea>
@@ -660,7 +664,8 @@ async function panel() {
       <form class="cp-add"><input name="nom" placeholder="Modèle" maxlength="60" required><input name="couleur" placeholder="Couleur · année" maxlength="60" required>
         <input name="owner" placeholder="Pseudo du propriétaire" maxlength="40" value="${esc(profile?.pseudo)}">
         <label><input type="checkbox" name="insta_on" ${profile?.insta ? 'checked' : ''}> Afficher mon Instagram sur la fiche</label>
-        <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" value="${esc(profile?.insta)}" ${profile?.insta ? 'required' : 'hidden'}><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
+        <input name="insta" placeholder="Ton pseudo ou le lien de ton profil" maxlength="120" value="${esc(profile?.insta)}" ${profile?.insta ? 'required' : 'hidden'}>
+        <input name="credit" placeholder="Crédit photo : Instagram du photographe (facultatif)" maxlength="120"><input name="badge" placeholder="Badge (ex. 400 CH)" maxlength="12" required>
         <input name="stat" placeholder="Chiffre clé (ex. 0-100 en 4s)" maxlength="40"><textarea name="desc" placeholder="Description" maxlength="300" required></textarea>
         <textarea name="specs" rows="6" maxlength="1000">Moteur : \nPuissance : \nCouple : \n0-100 km/h : \nVitesse max : \nPoids : </textarea>
         <p>Si tu ne veux pas que ta plaque soit visible, floute-la avant d’envoyer tes photos.</p>
@@ -682,7 +687,7 @@ async function jpeg(file) {
 }
 
 // Brouillon du formulaire d'ajout, gardé dans ce navigateur.
-const FIELDS = ['nom', 'couleur', 'owner', 'badge', 'stat', 'desc', 'specs', 'insta'];
+const FIELDS = ['nom', 'couleur', 'owner', 'badge', 'stat', 'desc', 'specs', 'insta', 'credit'];
 const draftKey = () => `lc_brouillon_${user?.id}`;
 function restoreDraft() {
   const form = dlg.querySelector('form.cp-add');
@@ -741,6 +746,9 @@ dlg.addEventListener('submit', async e => {
       const { masque, more, ...data } = f;
       data.insta = insta(f.insta);
       if (f.vendue) data.vendue = true; else delete data.vendue;
+      data.credit = insta(f.credit);
+      if (f.credit.trim() && !data.credit) throw new Error('Crédit photo : pseudo ou lien Instagram invalide.');
+      if (!data.credit) delete data.credit;
       if (f.insta.trim() && !data.insta) throw new Error('Pseudo ou lien Instagram invalide.');
       const files = [...form.elements.more.files];
       if (shots.length + files.length > limit) throw new Error(`${limit} photos maximum.`);
@@ -793,6 +801,9 @@ dlg.addEventListener('submit', async e => {
         if (!f.insta) throw new Error('Pseudo ou lien Instagram invalide.');
       } else delete f.insta;
       delete f.insta_on;
+      if (String(f.credit || '').trim() && !insta(f.credit)) throw new Error('Crédit photo : pseudo ou lien Instagram invalide.');
+      f.credit = insta(f.credit);
+      if (!f.credit) delete f.credit;
       check(await sb.from('vehicles').insert({ data: f, photos, status: admin ? 'approved' : 'pending' }));
       try { localStorage.removeItem(draftKey()); } catch (err) {}
     }
