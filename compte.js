@@ -672,7 +672,7 @@ async function panel() {
         Photos (8 max, la première sert de couverture) <input name="photos" type="file" accept="image/*" multiple>
         <div class="cp-picks"></div><p class="cp-picks-msg" style="color:#ff6b6b"></p>
         <button class="lc-car-btn">${admin ? 'Publier' : 'Envoyer la demande'}</button></form>
-      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><button class="lc-car-btn" data-csv>Exporter en tableur</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
+      <p class="cp-msg"></p><button class="lc-car-btn" data-out>Se déconnecter</button><button class="lc-car-btn" data-pass>Changer mon mot de passe</button>${admin ? '<button class="lc-car-btn" data-backup>Sauvegarder les données</button><button class="lc-car-btn" data-csv>Exporter en tableur</button><a class="lc-car-btn" href="gestion.html" style="text-decoration:none;display:inline-block">Page de gestion</a><a class="lc-car-btn" href="ecran.html" style="text-decoration:none;display:inline-block">Écran de rassemblement</a>' : ''}${admin ? '' : '<button class="lc-car-btn" data-erase>Supprimer mon compte</button>'}<button class="lc-car-btn" data-close>Fermer</button>`;
   }
   restoreDraft();
 }

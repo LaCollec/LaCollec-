@@ -70,7 +70,8 @@ function render() {
     ? [['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`]]
     : [['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['messages', `Messages (${contacts.filter(c => !c.lu).length})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes'], ['journal', 'Journal'], ['controle', 'Contrôle']];
   app.append(h('div', { className: 'tabs' }, ...tabs
-    .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } }))));
+    .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } })),
+    role === 'admin' ? h('a', { className: 'btn', href: 'ecran.html', textContent: 'Écran de rassemblement ↗' }) : null));
   app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : tab === 'journal' ? log() : tab === 'messages' ? inbox() : tab === 'controle' ? health() : reports());
 }
 
