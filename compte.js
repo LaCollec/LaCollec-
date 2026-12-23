@@ -171,6 +171,7 @@ document.head.append(el('style', `
 .cp-open{display:inline-block;border:0;cursor:pointer;background:#ff5a1f;color:#0a0a0b;font:800 12px 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;padding:11px 18px;border-radius:2px;white-space:nowrap;transition:transform .15s}
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
+.lc-footer-links{flex-wrap:wrap}
 .cp-credit{color:#8b8b90;font-size:11px}.cp-credit a{color:#ff5a1f}
 .cp-sold{position:absolute;left:12px;bottom:12px;background:#0a0a0b;color:#ff5a1f;border:1px solid #ff5a1f;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
 .lc-car:has(.cp-sold) .lc-car-photo img{filter:grayscale(.55)}
