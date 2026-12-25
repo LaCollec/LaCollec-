@@ -34,6 +34,21 @@
   .tag{ font:700 11px 'JetBrains Mono',monospace; padding:3px 8px; border-radius:2px; background:var(--surface); }
   .pending{ color:var(--orange); } .approved{ color:#7fd18b; } .rejected,.blocked{ color:#ff6b6b; }
   a.lien{ color:var(--orange); }
+  @media (max-width:700px){
+    main{ padding:20px 14px 60px; }
+    h1{ font-size:34px; }
+    .tools input:not([type=checkbox]), .tools select{ width:100%; min-width:0; }
+    table, tbody, tr, td{ display:block; }
+    table{ min-width:0; }
+    thead{ display:none; }
+    tr{ border:1px solid var(--line); border-top:3px solid var(--orange); border-radius:4px; padding:10px 12px; margin-bottom:12px; }
+    td{ border:0; padding:4px 0; overflow-wrap:anywhere; }
+    td[data-label]:not([data-label=""])::before{ content:attr(data-label) " : "; color:var(--muted); font:700 11px 'JetBrains Mono',monospace; text-transform:uppercase; }
+    td:empty{ display:none; }
+    td img{ height:110px; }
+    td button{ padding:10px 14px; margin:4px 6px 4px 0; }
+    input[type=checkbox]{ min-width:0; width:20px; height:20px; }
+  }
 </style>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">

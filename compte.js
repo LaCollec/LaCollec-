@@ -172,6 +172,12 @@ document.head.append(el('style', `
 .cp-open.cp-fixed{position:fixed;right:16px;bottom:16px;z-index:60;font-size:14px;padding:16px 28px}
 .cp-open:hover{transform:translateY(-2px)}
 .lc-footer-links{flex-wrap:wrap}
+.cp-burger{display:none;background:none;border:1px solid rgba(242,240,234,.3);color:#f2f0ea;font-size:20px;line-height:1;padding:8px 12px;border-radius:2px;cursor:pointer}
+@media (max-width:680px){
+.cp-burger{display:block}
+.lc-nav .cp-open:not(.cp-fixed){margin-left:auto;margin-right:10px}
+.lc-nav.cp-nav.cp-menu-open .lc-links{display:flex;flex-direction:column;gap:0;position:absolute;top:100%;left:0;right:0;margin:0;padding:6px 32px 14px;background:#0a0a0b;border-bottom:1px solid rgba(242,240,234,.12)}
+.lc-nav.cp-nav.cp-menu-open .lc-links a{display:block;padding:14px 0}}
 .cp-credit{color:#8b8b90;font-size:11px}.cp-credit a{color:#ff5a1f}
 .cp-sold{position:absolute;left:12px;bottom:12px;background:#0a0a0b;color:#ff5a1f;border:1px solid #ff5a1f;font:700 11px 'JetBrains Mono',monospace;padding:4px 9px;text-transform:uppercase}
 .lc-car:has(.cp-sold) .lc-car-photo img{filter:grayscale(.55)}
@@ -223,7 +229,23 @@ const open = el('button', 'Connexion', 'cp-open');
 document.body.append(dlg);
 // Le bouton se place dans la barre du haut ; à défaut, il reste en bas à droite.
 const nav = document.querySelector('.lc-nav');
-if (nav) { nav.classList.add('cp-nav'); nav.append(open); } else { open.classList.add('cp-fixed'); document.body.append(open); }
+if (nav) { nav.classList.add('cp-nav'); nav.append(open); }
+// Menu ☰, affiché seulement sur téléphone.
+const links = nav?.querySelector('.lc-links');
+if (links) {
+  const burger = el('button', '☰', 'cp-burger');
+  const toggle = show => {
+    nav.classList.toggle('cp-menu-open', show);
+    burger.setAttribute('aria-expanded', show);
+    burger.textContent = show ? '✕' : '☰';
+  };
+  burger.type = 'button';
+  burger.setAttribute('aria-label', 'Menu');
+  burger.setAttribute('aria-expanded', 'false');
+  burger.onclick = () => toggle(!nav.classList.contains('cp-menu-open'));
+  links.addEventListener('click', e => { if (e.target.closest('a')) toggle(false); });
+  nav.append(burger);
+} else { open.classList.add('cp-fixed'); document.body.append(open); }
 const msg = err => /row-level security|violates/i.test(err.message) ? 'Action impossible avec ce compte.' : err.message;
 const say = t => { const m = dlg.querySelector('.cp-msg'); if (m) m.textContent = t; };
 const photo = p => p.startsWith('img/') ? p : `${URL_SB}/storage/v1/object/public/photos/${encodeURI(p)}`;

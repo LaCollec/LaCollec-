@@ -76,6 +76,8 @@ function render() {
 }
 
 function table(head, rows) {
+  // Le nom de chaque colonne sert d'étiquette quand le tableau passe en fiches sur téléphone.
+  rows.forEach(tr => [...tr.children].forEach((td, i) => { td.dataset.label = head[i] || ''; }));
   const t = h('table', {}, h('thead', {}, h('tr', {}, ...head.map(x => h('th', { textContent: x })))), h('tbody', {}, ...rows));
   return h('div', { className: 'wrap' }, t);
 }
