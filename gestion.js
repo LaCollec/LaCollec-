@@ -321,7 +321,7 @@ function announcement() {
     h('p', {}, h('label', {}, on, ' Afficher le bandeau')),
     h('button', { textContent: 'Enregistrer', onclick: () => run(SB().from('annonce').update({ texte: text.value.trim(), actif: on.checked && !!text.value.trim() }).eq('id', 1)) }),
     h('button', { textContent: 'Retirer le bandeau', onclick: () => run(SB().from('annonce').update({ texte: '', actif: false }).eq('id', 1)) }),
-    h('h3', { textContent: 'Groupe des membres' }), h('p', { textContent: 'Le lien n’est visible que par les membres connectés (dans « Mon compte »). Vide = aucun lien.' }), group,
+    h('h3', { textContent: 'Groupe des membres' }), h('p', { textContent: 'Le lien n’est visible que par les membres ayant une voiture validée, et par l’équipe (dans « Mon compte »). Vide = aucun lien.' }), group,
     h('p', {}, h('button', { textContent: 'Enregistrer le lien', onclick: () => { if (group.value && !/^https:\/\//.test(group.value)) return alert('Le lien doit commencer par https://'); run(SB().from('groupe').update({ url: group.value.trim() }).eq('id', 1)); } })));
 }
 
