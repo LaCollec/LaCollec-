@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LA COLLEC' — Garage complet</title>
+<meta name="description" content="Toutes les voitures de LA COLLEC' : fiches techniques, photos et propriétaires. Recherche, tri et comparateur.">
+<link rel="canonical" href="https://lacollec.github.io/LaCollec-/garage.html">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+  :root{
+    --asphalt:#0a0a0b; --surface:#16161a; --ivory:#f2f0ea; --muted:#8b8b90;
+    --orange:#ff5a1f; --plate-blue:#1b3e8c; --line: rgba(242,240,234,0.12);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{ scroll-behavior:smooth; }
+  body{ background:var(--asphalt); color:var(--ivory); font-family:'Inter', sans-serif; overflow-x:hidden; }
+  ::selection{ background:var(--orange); color:var(--asphalt); }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  .display{ font-family:'Anton', sans-serif; text-transform:uppercase; letter-spacing:0.01em; }
+
+  /* NAV */
+  .lc-nav{ position:sticky; top:0; z-index:50; display:flex; align-items:center; justify-content:space-between;
+    padding:18px 32px; background:rgba(10,10,11,0.7); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .lc-logo{ font-size:22px; font-family:'Anton', sans-serif; text-transform:uppercase; }
+  .lc-logo span{ color:var(--orange); }
+  .lc-logo a{ color:inherit; text-decoration:none; }
+  .lc-links{ display:flex; gap:28px; list-style:none; }
+  .lc-links a{ color:var(--ivory); text-decoration:none; font-size:13px; letter-spacing:0.08em;
+    text-transform:uppercase; font-weight:600; opacity:0.75; transition:opacity .2s; }
+  .lc-links a:hover{ opacity:1; color:var(--orange); }
+  @media (max-width:680px){ .lc-links{ display:none; } }
+
+  .lc-page-head{ padding:60px 32px 20px; text-align:center; }
+  .lc-back-link{ color:var(--muted); text-decoration:none; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; }
+  .lc-back-link:hover{ color:var(--orange); }
+  .lc-page-head h2{ font-size:clamp(34px,6vw,60px); margin-top:18px; }
+  .lc-page-head p{ color:var(--muted); margin-top:10px; font-size:15px; }
+
+  /* GRILLE */
+  .lc-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:24px;
+    padding:40px 32px 90px; max-width:1400px; margin:0 auto; }
+  .lc-car{ border:1px solid var(--line); border-radius:2px; background:var(--surface); position:relative;
+    overflow:hidden; display:flex; flex-direction:column; }
+  .lc-car-photo{ aspect-ratio:4/3; width:100%; position:relative; display:flex; align-items:center; justify-content:center;
+    border-bottom:1px solid var(--line); background:linear-gradient(160deg, var(--tint, #232327), #0d0d0f 85%); }
+  .lc-car-photo img{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+  .lc-car-photo .lc-placeholder-icon{ opacity:0.35; width:34%; pointer-events:none; }
+  .lc-car-photo .lc-photo-hint{ position:absolute; bottom:10px; left:10px; font-size:10px;
+    font-family:'JetBrains Mono', monospace; letter-spacing:0.05em; color:rgba(242,240,234,0.45);
+    background:rgba(0,0,0,0.4); padding:3px 7px; border-radius:2px; }
+  .lc-car-badge{ position:absolute; top:12px; right:12px; font-family:'JetBrains Mono', monospace; font-size:11px;
+    font-weight:700; background:var(--orange); color:var(--asphalt); padding:4px 9px; border-radius:2px; letter-spacing:0.04em; }
+  .lc-car-body{ padding:22px 22px 26px; display:flex; flex-direction:column; gap:12px; flex:1; }
+  .lc-car-name{ font-size:26px; line-height:1.05; }
+  .lc-car-owner{ font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--muted); letter-spacing:0.04em; }
+  .lc-car-owner b{ color:var(--ivory); font-weight:700; }
+  .lc-car-desc{ font-size:14px; color:var(--muted); line-height:1.5; flex:1; }
+  .lc-car-stat{ font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--orange); }
+  .lc-car-btn{ margin-top:6px; align-self:flex-start; background:none; border:1px solid var(--ivory); color:var(--ivory);
+    font-family:'JetBrains Mono', monospace; font-size:12px; letter-spacing:0.06em; padding:10px 16px; border-radius:2px;
+    cursor:pointer; text-transform:uppercase; transition:all .2s; }
+  .lc-car-btn:hover{ background:var(--orange); border-color:var(--orange); color:var(--asphalt); }
+
+  /* FOOTER */
+  .lc-footer{ padding:30px 32px; display:flex; justify-content:space-between; align-items:center;
+    border-top:1px solid var(--line); font-size:12px; color:var(--muted); font-family:'JetBrains Mono', monospace;
+    flex-wrap:wrap; gap:10px; }
+  .lc-footer a{ color:var(--muted); text-decoration:none; }
+  .lc-footer a:hover{ color:var(--orange); }
+  .lc-footer-links{ display:flex; gap:20px; }
+
+  /* MODAL = <dialog> natif */
+  dialog.lc-modal{ position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); margin:0;
+    background:var(--ivory); color:var(--asphalt); width:min(460px, calc(100vw - 40px)); max-height:calc(100vh - 40px);
+    overflow-y:auto; overflow-x:hidden; border:none; border-radius:4px; padding:0; box-shadow:0 30px 80px rgba(0,0,0,0.5);
+    font-family:'JetBrains Mono', monospace; }
+  dialog.lc-modal::backdrop{ background:rgba(4,4,5,0.86); backdrop-filter:blur(4px); }
+  dialog.lc-modal.lc-modal-wide{ max-width:520px; }
+  .lc-gallery{ position:relative; width:100%; aspect-ratio:4/3; background:#0a0a0b; }
+  .lc-gallery-track{ display:flex; width:100%; height:100%; overflow-x:auto; scroll-snap-type:x mandatory;
+    scrollbar-width:none; cursor:grab; }
+  .lc-gallery-track.dragging{ cursor:grabbing; scroll-snap-type:none; }
+  .lc-gallery-track::-webkit-scrollbar{ display:none; }
+  .lc-gallery-track img{ flex:0 0 100%; width:100%; height:100%; object-fit:cover; scroll-snap-align:center;
+    pointer-events:none; }
+  .lc-gallery-counter{ position:absolute; bottom:10px; right:10px; background:rgba(0,0,0,0.55); color:#fff;
+    font-family:'JetBrains Mono', monospace; font-size:11px; padding:3px 9px; border-radius:20px; letter-spacing:0.04em; }
+  .lc-gallery-arrow{ position:absolute; top:50%; transform:translateY(-50%); background:rgba(0,0,0,0.45); color:#fff;
+    border:none; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:16px; display:flex;
+    align-items:center; justify-content:center; line-height:1; }
+  .lc-gallery-arrow.prev{ left:10px; }
+  .lc-gallery-arrow.next{ right:10px; }
+  .lc-gallery-arrow:hover{ background:var(--orange); color:var(--asphalt); }
+  .lc-modal-section-label{ padding:14px 22px 0; font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase;
+    color:rgba(10,10,11,0.4); }
+  .lc-modal-band{ background:var(--plate-blue); color:#fff; padding:10px 18px; display:flex; justify-content:space-between;
+    align-items:center; font-size:11px; letter-spacing:0.08em; }
+  .lc-modal-head{ padding:22px 22px 14px; border-bottom:2px dashed rgba(10,10,11,0.2); position:relative; }
+  .lc-modal-head .lc-modal-name{ font-family:'Anton', sans-serif; text-transform:uppercase; font-size:26px; line-height:1.05; }
+  .lc-modal-head .lc-modal-owner{ font-size:12px; margin-top:8px; color:rgba(10,10,11,0.6); }
+  .lc-modal-head .lc-modal-owner b{ color:var(--asphalt); }
+  .lc-modal-close{ position:absolute; top:14px; right:14px; background:none; border:none; font-size:22px;
+    cursor:pointer; color:#fff; line-height:1; }
+  .lc-modal-close-form{ position:absolute; top:0; right:0; margin:0; padding:0; }
+  .lc-modal-specs{ padding:18px 22px 22px; display:flex; flex-direction:column; }
+  .lc-spec-row{ display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid rgba(10,10,11,0.12); font-size:13px; }
+  .lc-spec-row span:first-child{ color:rgba(10,10,11,0.55); }
+  .lc-spec-row span:last-child{ font-weight:700; text-align:right; }
+  .lc-modal-stamp{ display:flex; align-items:center; gap:10px; padding:14px 22px 22px; font-size:10.5px;
+    color:rgba(10,10,11,0.45); letter-spacing:0.06em; }
+  .lc-modal-stamp .lc-seal{ width:38px; height:38px; border:2px solid var(--orange); border-radius:50%; display:flex;
+    align-items:center; justify-content:center; color:var(--orange); font-size:9px; font-weight:700; text-align:center;
+    flex-shrink:0; transform:rotate(-14deg); }
+</style>
+<meta property="og:type" content="website">
+<meta property="og:title" content="LA COLLEC' · Le garage">
+<meta property="og:description" content="Les voitures de la bande et celles croisées en rassemblement, avec leurs fiches techniques.">
+<meta property="og:url" content="https://lacollec.github.io/LaCollec-/garage.html">
+<meta property="og:image" content="https://lacollec.github.io/LaCollec-/img/57e50ff704.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+
+<nav class="lc-nav">
+  <div class="lc-logo display"><a href="index.html" aria-label="Retour à l'accueil">LA <span>COLLEC'</span></a></div>
+  <ul class="lc-links">
+    <li><a href="index.html">Accueil</a></li>
+    <li><a href="index.html#faq">FAQ</a></li>
+    <li><a href="index.html#join">Rejoindre</a></li>
+  </ul>
+</nav>
+
+<div class="lc-page-head">
+  <a href="index.html" class="lc-back-link mono">← Retour à l'accueil</a>
+  <h2 class="display">Le garage complet</h2>
+  <p>42 voitures. Clique sur une fiche pour les chiffres.</p>
+</div>
+
+<div class="lc-grid">
+
+  <!--
+    ========================================================================
+    COMMENT AJOUTER UNE VOITURE :
+    1. Sélectionne tout le bloc ci-dessous, de <div class="lc-car"> à </dialog> inclus
+       (c'est le premier bloc, la Dodge Challenger).
+    2. Colle-le n'importe où dans cette grille (avant ou après un autre bloc).
+    3. Change le texte : nom, couleur/année, propriétaire (ou enlève la ligne
+       "Propriétaire" si la voiture n'appartient à personne en particulier),
+       description, chiffre clé, et toutes les lignes de la fiche technique.
+    4. Donne un ID UNIQUE à la nouvelle <dialog> (ex: modal-ma-nouvelle-voiture)
+       et mets à jour le "onclick" du bouton "Fiche technique" avec ce même ID.
+    5. Choisis une couleur de fond (--tint) façon nuance de la teinte de la voiture,
+       ex: --tint:#1a1a1c pour du noir, --tint:#4a1216 pour du rouge, etc.
+    6. Pour la photo : convertis-la en base64 (par exemple sur un site comme base64-image.de,
+       ou demande à Claude de le faire pour toi) et colle le résultat dans le src, comme ceci :
+       <img src="data:image/jpeg;base64,LE-TRES-LONG-TEXTE-ICI" alt="Nom de la voiture" ...>
+       Peu importe l'extension exacte (.jpg/.JPG/.png...), le site la retrouve seule.
+    ========================================================================
+  -->
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#5a2a12">
+      <img loading="lazy" src="img/57e50ff704.jpg" alt="Megane 4 RS Trophy Orange" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">301 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Megane 4 RS Trophy</div>
+      <div class="lc-car-owner mono">Orange · 2021 · Propriétaire : <b>bryan_4rs_trophy</b></div>
+      <div class="lc-car-desc">301 chevaux et une teinte qui ne passe jamais inaperçue. La plus radicale des tractions Renault Sport.</div>
+      <div class="lc-car-stat">0-100 en 5.7s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-megane-orange').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-megane-orange">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>301 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Megane 4 RS Trophy</div>
+      <div class="lc-modal-owner">Orange · 2021 — Propriétaire : <b>bryan_4rs_trophy</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L TCe turbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>301 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>420 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.7 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>260 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1419 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>EDC / manuelle</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#3a3a3f">
+      <img loading="lazy" src="img/5bcea36ad5.jpg" alt="Megane 4 RS Trophy Blanche" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">301 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Megane 4 RS Trophy</div>
+      <div class="lc-car-owner mono">Blanche · 2021 · Propriétaire : <b>jerome_4rs</b></div>
+      <div class="lc-car-desc">Même carte d'identité mécanique, une autre robe. La radicale au trait épuré.</div>
+      <div class="lc-car-stat">0-100 en 5.7s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-megane-blanche').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-megane-blanche">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>301 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Megane 4 RS Trophy</div>
+      <div class="lc-modal-owner">Blanche · 2021 — Propriétaire : <b>jerome_4rs</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L TCe turbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>301 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>420 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.7 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>260 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1419 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>EDC / manuelle</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#202024">
+      <img loading="lazy" src="img/275a94bc86.jpg" alt="Dodge Charger SRT8 6.4"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">477 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Dodge Charger SRT8</div>
+      <div class="lc-car-owner mono">6.4 · Widebody · Propriétaire : <b>john_dark_srt</b></div>
+      <div class="lc-car-desc">Quatre portes, un V8 6.4 litres et une silhouette qui ne passe jamais discrète au feu rouge.</div>
+      <div class="lc-car-stat">0-100 en 4.6s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-dodge-charger').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal lc-modal-wide" id="modal-dodge-charger">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>477 CH</span></div>
+    <div class="lc-gallery">
+      <div class="lc-gallery-track" id="gallery-dodge-charger" onscroll="lcGalleryUpdateCounter('gallery-dodge-charger','counter-dodge-charger')">
+        <img loading="lazy" src="img/9e498699ee.jpg" alt="Dodge Charger SRT8 photo 1">
+        <img loading="lazy" src="img/b7ef2133a0.jpg" alt="Dodge Charger SRT8 photo 2">
+        <img loading="lazy" src="img/764742d7c6.jpg" alt="Dodge Charger SRT8 photo 3">
+        <img loading="lazy" src="img/f5a95da90d.jpg" alt="Dodge Charger SRT8 photo 4">
+        <img loading="lazy" src="img/30d23aed46.jpg" alt="Dodge Charger SRT8 photo 5">
+        <img loading="lazy" src="img/1b2ca6af58.jpg" alt="Dodge Charger SRT8 photo 6">
+        <img loading="lazy" src="img/86f0171d4f.jpg" alt="Dodge Charger SRT8 photo 7">
+        <img loading="lazy" src="img/efadf1cd96.jpg" alt="Dodge Charger SRT8 photo 8">
+        <img loading="lazy" src="img/45ee58560b.jpg" alt="Dodge Charger SRT8 photo 9">
+        <img loading="lazy" src="img/2019bc676d.jpg" alt="Dodge Charger SRT8 photo 10">
+      </div>
+      <button class="lc-gallery-arrow prev" onclick="lcGalleryNav('gallery-dodge-charger', -1)" aria-label="Photo précédente">&#8249;</button>
+      <button class="lc-gallery-arrow next" onclick="lcGalleryNav('gallery-dodge-charger', 1)" aria-label="Photo suivante">&#8250;</button>
+      <div class="lc-gallery-counter" id="counter-dodge-charger">1 / 10</div>
+    </div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Dodge Charger SRT8</div>
+      <div class="lc-modal-owner">6.4 · Widebody — Propriétaire : <b>john_dark_srt</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>6.4L V8 (392 HEMI)</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>477 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>637 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.6 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>281 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1980 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique 5 rapports</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/066d18b88c.jpg" alt="Dodge Challenger SRT8 6.4 2012" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">477 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Dodge Challenger SRT8</div>
+      <div class="lc-car-owner mono">6.4 · 2012 · Propriétaire : <b>americain_gt_22</b></div>
+      <div class="lc-car-desc">Le muscle car américain dans toute sa carrure. Un V8 de 6.4 litres qui ne s'excuse jamais.</div>
+      <div class="lc-car-stat">0-100 en 4.7s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-dodge-challenger').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-dodge-challenger">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>477 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Dodge Challenger SRT8</div>
+      <div class="lc-modal-owner">6.4 · 2012 — Propriétaire : <b>americain_gt_22</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>6.4L V8 (392 HEMI)</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>477 ch</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.7 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>290 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1892 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle / auto 5 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2012)</span><span>≈ 55 900 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#15151a">
+      <img loading="lazy" src="img/9f13e413bc.jpg" alt="Porsche Cayenne S 2006" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">340 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Porsche Cayenne S</div>
+      <div class="lc-car-owner mono">4.5 V8 · 2006 · Propriétaire : <b>willlaxx</b></div>
+      <div class="lc-car-desc">Le premier SUV signé Porsche, avec un V8 atmosphérique qui n'a rien à envier à une sportive.</div>
+      <div class="lc-car-stat">0-100 en 6.8s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-porsche-cayenne').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-porsche-cayenne">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>340 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Porsche Cayenne S</div>
+      <div class="lc-modal-owner">4.5 V8 · 2006 — Propriétaire : <b>willlaxx</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.5L V8 atmosphérique</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>340 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>420 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.8 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>242 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2245 kg</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2006)</span><span>≈ 62 900 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#16351f">
+      <img loading="lazy" src="img/55f2ec655f.jpg" alt="BMW 520d E60 2007" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">163 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">BMW 520d</div>
+      <div class="lc-car-owner mono">E60 phase 2 · 2007 · Propriétaire : <b>enzoo_e60</b></div>
+      <div class="lc-car-desc">Une routière allemande devenue bombe verte de rassemblement, à mille lieues de sa sagesse d'origine.</div>
+      <div class="lc-car-stat">163 ch diesel</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-bmw-520d').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-bmw-520d">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>163 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">BMW 520d</div>
+      <div class="lc-modal-owner">E60 phase 2 · 2007 — Propriétaire : <b>enzoo_e60</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.0L Diesel, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>163 ch</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>E60 phase 2 (LCI)</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle / auto</span></div>
+      <div class="lc-spec-row"><span>Carrosserie</span><span>Berline</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/782304296a.jpg" alt="Clio 4 RS Trophy Rouge 2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">220 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Clio 4 RS Trophy</div>
+      <div class="lc-car-owner mono">Rouge · 2018 · Propriétaire : <b>Mat_c4rst</b></div>
+      <div class="lc-car-desc">220 chevaux, un châssis affûté et un caractère explosif. La Clio 4 RS Trophy incarne le savoir-faire Renault Sport.</div>
+      <div class="lc-car-stat">0-100 en 6.6s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-c4rst-mat-rouge').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-c4rst-mat-rouge">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>220 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Clio 4 RS Trophy</div>
+      <div class="lc-modal-owner">Rouge · 2018 · Propriétaire : <b>Mat_c4rst</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.6L TCe turbo, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>220 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>260 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.6 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>235 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1730 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (EDC)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 30 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1c3a1a">
+      <img loading="lazy" src="img/ea0efd604e.jpg" alt="Lamborghini Huracan Performante" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">640 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Lamborghini Huracán Performante</div>
+      <div class="lc-car-owner mono">Croisée en rassemblement</div>
+      <div class="lc-car-desc">V10 atmosphérique, aéro active ALA, record du Nürburgring à sa sortie. Une des plus radicales Huracán jamais produites.</div>
+      <div class="lc-car-stat">0-100 en 2.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-lamborghini-huracan').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-lamborghini-huracan">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>640 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Lamborghini Huracán Performante</div>
+      <div class="lc-modal-owner">Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>5.2L V10 atmosphérique</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>640 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>600 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>2.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>325 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1382 kg</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 236 000 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#4a1216">
+      <img loading="lazy" src="img/6d07a1935e.jpg" alt="Nissan Skyline GT-R R34 Rouge" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">280 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Nissan Skyline GT-R R34</div>
+      <div class="lc-car-owner mono">Rouge · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Le mythe JDM, moteur RB26DETT biturbo. Puissance officiellement bridée par l'accord japonais de l'époque, réellement plus élevée.</div>
+      <div class="lc-car-stat">0-100 en 5.2s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-gtr-r34-rouge').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-gtr-r34-rouge">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>280 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Nissan Skyline GT-R R34</div>
+      <div class="lc-modal-owner">Rouge · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.6L 6 cyl. biturbo (RB26DETT)</span></div>
+      <div class="lc-spec-row"><span>Puissance annoncée</span><span>280 ch</span></div>
+      <div class="lc-spec-row"><span>Puissance réelle estimée</span><span>≈ 300-320 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>392 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.2 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>271 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1540 kg</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2420">
+      <img loading="lazy" src="img/90038c3822.jpg" alt="Toyota Supra MK4" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">280 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Toyota Supra MK4</div>
+      <div class="lc-car-owner mono">Croisée en rassemblement</div>
+      <div class="lc-car-desc">Le 2JZ-GTE biturbo, base de préparation la plus réputée du monde JDM. Sous ses 280 ch officiels dort un potentiel bien plus grand.</div>
+      <div class="lc-car-stat">0-100 en 4.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-supra-mk4').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-supra-mk4">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>280 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Toyota Supra MK4</div>
+      <div class="lc-modal-owner">Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>3.0L 6 cyl. biturbo (2JZ-GTE)</span></div>
+      <div class="lc-spec-row"><span>Puissance annoncée</span><span>280 ch</span></div>
+      <div class="lc-spec-row"><span>Puissance réelle estimée</span><span>≈ 320-330 ch</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h (bridée)</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1615 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#4a1216">
+      <img loading="lazy" src="img/b64820cc49.jpg" alt="Ferrari 488 GTB" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">670 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ferrari 488 GTB</div>
+      <div class="lc-car-owner mono">Croisée en rassemblement</div>
+      <div class="lc-car-desc">V8 biturbo central-arrière, l'héritière directe de la 458. Une des supercars les plus abouties de sa génération.</div>
+      <div class="lc-car-stat">0-100 en 3.0s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-ferrari-488').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-ferrari-488">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>670 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ferrari 488 GTB</div>
+      <div class="lc-modal-owner">Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>3.9L V8 biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>670 ch</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.0 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>330 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1475 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Double embrayage 7 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2015)</span><span>≈ 209 000 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#16161a">
+      <img loading="lazy" src="img/2dd7551d86.jpg" alt="Nissan Skyline GT-R R34 Noire" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">280 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Nissan Skyline GT-R R34</div>
+      <div class="lc-car-owner mono">Croisée en rassemblement</div>
+      <div class="lc-car-desc">La même légende biturbo, en noir. Le châssis le plus recherché de la lignée Skyline.</div>
+      <div class="lc-car-stat">0-100 en 5.2s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-gtr-r34-noire').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-gtr-r34-noire">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>280 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Nissan Skyline GT-R R34</div>
+      <div class="lc-modal-owner">Noire · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.6L 6 cyl. biturbo (RB26DETT)</span></div>
+      <div class="lc-spec-row"><span>Puissance annoncée</span><span>280 ch</span></div>
+      <div class="lc-spec-row"><span>Puissance réelle estimée</span><span>≈ 300-320 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>392 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.2 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>271 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1540 kg</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#3a3a3f">
+      <img loading="lazy" src="img/96a7a46d88.jpg" alt="Megane 4 RS Blanche · 2019"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">279 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Megane 4 RS</div>
+      <div class="lc-car-owner mono">Blanche · 2019 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La devancière de la Trophy&nbsp;: même base RS, 279 chevaux pour une auto déjà redoutable sur route.</div>
+      <div class="lc-car-stat">0-100 en 5.8s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-megane-blanche-279').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-megane-blanche-279">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>279 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Megane 4 RS</div>
+      <div class="lc-modal-owner">Blanche · 2019 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L TCe turbo, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>279 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>390 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.8 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1931 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (EDC)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2019)</span><span>≈ 40 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#123252">
+      <img loading="lazy" src="img/6e8b552997.jpg" alt="Alpine A110 R Bleu, capot carbone · 2025"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">300 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Alpine A110 R</div>
+      <div class="lc-car-owner mono">Bleu, capot carbone · 2025 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La version R, capot en carbone et confort sacrifié sur l'autel de la performance. La plus radicale des A110.</div>
+      <div class="lc-car-stat">0-100 en 3.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-alpine-a110-carbone').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-alpine-a110-carbone">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>300 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Alpine A110 R</div>
+      <div class="lc-modal-owner">Bleu, capot carbone · 2025 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L turbo, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>300 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>340 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>285 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1316 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (DCT)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 86 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#153a5c">
+      <img loading="lazy" src="img/347ca5b1d1.jpg" alt="Alpine A110 R Bleu · 2025"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">300 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Alpine A110 R</div>
+      <div class="lc-car-owner mono">Bleu · 2025 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Même recette radicale que sa jumelle carbone, en habit bleu classique.</div>
+      <div class="lc-car-stat">0-100 en 3.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-alpine-a110-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-alpine-a110-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>300 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Alpine A110 R</div>
+      <div class="lc-modal-owner">Bleu · 2025 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L turbo, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>300 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>340 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>285 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1316 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (DCT)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 86 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#4a1216">
+      <img loading="lazy" src="img/f2af8951e2.jpg" alt="Clio 3 RS Rouge · 2007"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">197 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Clio 3 RS</div>
+      <div class="lc-car-owner mono">Rouge · 2007 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un 2.0 litres atmosphérique bien avant l'ère du turbo. La Clio RS dans sa forme la plus pure.</div>
+      <div class="lc-car-stat">0-100 en 6.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-clio3-rs-rouge').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-clio3-rs-rouge">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>197 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Clio 3 RS</div>
+      <div class="lc-modal-owner">Rouge · 2007 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.0L atmosphérique, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>197 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>215 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>215 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1690 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2007)</span><span>≈ 24 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/ed424fc1e5.jpg" alt="Alfa Romeo Giulia Quadrifoglio Noire · 2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">510 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Alfa Romeo Giulia Quadrifoglio</div>
+      <div class="lc-car-owner mono">Noire · 2018 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un V6 biturbo dérivé de Maranello sous le capot d'une berline italienne. Une des quatre-portes les plus rapides de sa génération.</div>
+      <div class="lc-car-stat">0-100 en 3.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-alfaromeo-giulia-quadrifoglio').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-alfaromeo-giulia-quadrifoglio">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>510 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Alfa Romeo Giulia Quadrifoglio</div>
+      <div class="lc-modal-owner">Noire · 2018 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.9L V6 biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>510 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>600 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>307 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2150 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 82 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#12314f">
+      <img loading="lazy" src="img/f2ce7ccefd.jpg" alt="Porsche 718 Boxster Spider Bleu · 2020"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">420 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Porsche 718 Boxster Spider</div>
+      <div class="lc-car-owner mono">Bleu · 2020 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un flat-six atmosphérique de 4.0 litres à l'arrière, un toit qui s'efface. Le cabriolet le plus radical du catalogue Porsche.</div>
+      <div class="lc-car-stat">0-100 en 4.4s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-718-spider-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-718-spider-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>420 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Porsche 718 Boxster Spider</div>
+      <div class="lc-modal-owner">Bleu · 2020 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.0L flat-6 atmosphérique</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>420 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>420 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.4 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>301 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1495 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (PDK)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 98 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#4a1216">
+      <img loading="lazy" src="img/a19913b8b1.jpg" alt="Ferrari F430 Scuderia Rouge · 2008"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">506 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ferrari F430 Scuderia</div>
+      <div class="lc-car-owner mono">Rouge · 2008 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La version course-client de la F430, allégée et affûtée avec la complicité de Michael Schumacher.</div>
+      <div class="lc-car-stat">0-100 en 3.63s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-ferrari-f430-scuderia').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-ferrari-f430-scuderia">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>506 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ferrari F430 Scuderia</div>
+      <div class="lc-modal-owner">Rouge · 2008 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>V8 atmosphérique</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>506 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>465 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.63 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>315 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1680 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle (F1 robotisée)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2008)</span><span>≈ 195 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>1ère gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/f838c27bf7.jpg" alt="Audi RS6 Noir · 2023"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">600 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS6</div>
+      <div class="lc-car-owner mono">Noir · 2023 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Le break qui roule plus vite que la plupart des sportives. 600 chevaux et quatre roues motrices sous une carrosserie de famille.</div>
+      <div class="lc-car-stat">0-100 en 3.6s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs6-noir').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs6-noir">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>600 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS6</div>
+      <div class="lc-modal-owner">Noir · 2023 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.0L V8 TFSI biturbo quattro</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>600 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>800 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.6 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>280 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2740 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique quattro</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 130 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>5ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1c3a1a">
+      <img loading="lazy" src="img/aff9f2fb27.jpg" alt="Ford Focus RS Vert · 2010"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">305 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ford Focus RS</div>
+      <div class="lc-car-owner mono">Vert · 2010 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un cinq-cylindres turbo bruyant et une transmission avant qui tord le volant. La RS anglaise dans toute sa brutalité.</div>
+      <div class="lc-car-stat">0-100 en 5.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-focus-rs-vert').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-focus-rs-vert">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>305 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ford Focus RS</div>
+      <div class="lc-modal-owner">Vert · 2010 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.5L 5 cyl. turbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>305 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>440 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>263 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1860 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2010)</span><span>≈ 35 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/b3ff239395.jpg" alt="Audi RS6 Gris · 2016"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">605 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS6</div>
+      <div class="lc-car-owner mono">Gris · 2016 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Une génération plus âgée que sa cousine noire, mais tout aussi capable de faire déraper une berline de deux tonnes et demi.</div>
+      <div class="lc-car-stat">0-100 en 3.7s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs6-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs6-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>605 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS6</div>
+      <div class="lc-modal-owner">Gris · 2016 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.0L V8 TFSI biturbo quattro</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>605 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>700 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.7 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>280 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2580 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique quattro</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 134 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#204020">
+      <img loading="lazy" src="img/151d5810e6.jpg" alt="BMW M3 Compétition Vert · 2021"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">510 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">BMW M3 Compétition</div>
+      <div class="lc-car-owner mono">Vert · 2021 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La devanture BMW la plus polarisante en carrosserie, et l'une des plus rapides de sa catégorie sous le capot.</div>
+      <div class="lc-car-stat">0-100 en 3.5s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-m3-competition-vert').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-m3-competition-vert">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>510 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">BMW M3 Compétition</div>
+      <div class="lc-modal-owner">Vert · 2021 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>3.0L S58 biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>510 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>650 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.5 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>280 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1730 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 105 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>G80</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/f4bb7fd632.jpg" alt="Ferrari 488 GTB Gris · 2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">670 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ferrari 488 GTB</div>
+      <div class="lc-car-owner mono">Gris · 2018 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La devancière grise de la 488 rouge déjà présente dans la collec'. Même bloc biturbo, une autre teinte.</div>
+      <div class="lc-car-stat">0-100 en 3.0s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-ferrari-f488-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-ferrari-f488-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>670 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ferrari 488 GTB</div>
+      <div class="lc-modal-owner">Gris · 2018 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>3.9L V8 biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>670 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>760 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.0 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>325 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1785 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique double embrayage</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 220 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>1ère gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1c3a1a">
+      <img loading="lazy" src="img/77b731cbe5.jpg" alt="Audi RS4 Vert · 2021"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">450 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS4</div>
+      <div class="lc-car-owner mono">Vert · 2021 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Le break RS le plus polyvalent du catalogue Audi&nbsp;: familial le lundi, redoutable le week-end.</div>
+      <div class="lc-car-stat">0-100 en 4.1s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs4-vert').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs4-vert">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>450 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS4</div>
+      <div class="lc-modal-owner">Vert · 2021 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.9L V6 TFSI biturbo quattro</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>450 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>600 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.1 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2350 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique quattro</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 96 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/e508e2131c.jpg" alt="Audi R8 Gris · 2016"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">610 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi R8</div>
+      <div class="lc-car-owner mono">Gris · 2016 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un V10 atmosphérique partagé avec Lamborghini, dans une carrosserie bien plus discrète.</div>
+      <div class="lc-car-stat">0-100 en 3.2s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-r8-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-r8-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>610 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi R8</div>
+      <div class="lc-modal-owner">Gris · 2016 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>5.2L V10 atmosphérique quattro</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>610 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>560 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.2 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>330 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1895 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique quattro</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 200 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/93e8bf16bd.jpg" alt="Clio 4 RS Trophy Noire · 2016"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">220 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Clio 4 RS Trophy</div>
+      <div class="lc-car-owner mono">Noire · 2016 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La devancière turbo de la lignée RS, en version Trophy la plus poussée de sa génération.</div>
+      <div class="lc-car-stat">0-100 en 6.6s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-clio4-rs-lmr').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-clio4-rs-lmr">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>220 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Clio 4 RS Trophy</div>
+      <div class="lc-modal-owner">Noire · 2016 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.6L turbo, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>220 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>260 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.6 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>235 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1730 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique (EDC)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 30 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#3a3a3f">
+      <img loading="lazy" src="img/ded9b5149f.jpg" alt="Audi RS3 Blanc · 2021-2026"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">400 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS3</div>
+      <div class="lc-car-owner mono">Blanc · 2021-2026 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Le cinq-cylindres turbo qui fait la signature des RS3, dans la dernière génération de la compacte Audi.</div>
+      <div class="lc-car-stat">0-100 en 3.8s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs-3-blanc').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs-3-blanc">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>400 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS3</div>
+      <div class="lc-modal-owner">Blanc · 2021-2026 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.5L TFSI, 5 cyl. en ligne</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>400 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>500 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.8 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1570 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 77 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#153a5c">
+      <img loading="lazy" src="img/1785301a98.jpg" alt="Audi RS3 Bleu · 2017-2020"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">400 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS3</div>
+      <div class="lc-car-owner mono">Bleu · 2017-2020 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La RS3 de génération 8V2&nbsp;: le cinq-cylindres turbo de 400 chevaux dans une compacte qui ne passe pas inaperçue.</div>
+      <div class="lc-car-stat">0-100 en 4.1s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs-3-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs-3-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>400 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS3</div>
+      <div class="lc-modal-owner">Bleu · 2017-2020 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.5L TFSI, 5 cyl. en ligne</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>400 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>480 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.1 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1510 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique S tronic 7 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 77 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>8V, phase 2 (8V2)</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/023111043e.jpg" alt="Audi RS7 Gris · 2023-2025"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">630 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Audi RS7</div>
+      <div class="lc-car-owner mono">Gris · 2023-2025 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Une cinq-portes à la ligne de coupé et un V8 biturbo de 630 chevaux. Le grand luxe qui ne rechigne pas à la vitesse.</div>
+      <div class="lc-car-stat">0-100 en 3.2s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-audi-rs-7-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-audi-rs-7-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>630 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Audi RS7</div>
+      <div class="lc-modal-owner">Gris · 2023-2025 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.0L V8 TFSI biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>630 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>850 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.2 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>280 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2065 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique Tiptronic 8 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 157 500 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen (C8), phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#202024">
+      <img loading="lazy" src="img/9dbaa931d9.jpg" alt="Chevrolet Camaro ZL1 Anthracite · 2016-2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">453 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Chevrolet Camaro ZL1</div>
+      <div class="lc-car-owner mono">Anthracite · 2016-2018 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un V8 américain de 6.2 litres sous une carrosserie découpée à la serpe, ici en version décapotable.</div>
+      <div class="lc-car-stat">0-100 en 4.6s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-chevrolet-camaro-noir-decapotable').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-chevrolet-camaro-noir-decapotable">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>453 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Chevrolet Camaro ZL1</div>
+      <div class="lc-modal-owner">Anthracite · 2016-2018 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>6.2L V8 atmosphérique (LT1)</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>453 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>617 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>≈ 4.6 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>290 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1700 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports (Tremec TR-6060) ou automatique 10 rapports (10L90)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 54 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>6ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/75286edd64.jpg" alt="Clio V6 Gris · 2003-2005"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">255 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Clio V6</div>
+      <div class="lc-car-owner mono">Gris · 2003-2005 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un V6 placé derrière les sièges dans une Clio&nbsp;: l'une des Renault Sport les plus radicales jamais produites.</div>
+      <div class="lc-car-stat">0-100 en 3.1s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-clio-v6-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-clio-v6-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>255 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Clio V6</div>
+      <div class="lc-modal-owner">Gris · 2003-2005 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>V6</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>255 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>300 Nm (30.6 mkg)</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.1 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>243 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1405 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 40 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/7175a8b7bb.jpg" alt="Ferrari 458 Italia Noir (Nero) · 2015"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">570 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ferrari 458 Italia</div>
+      <div class="lc-car-owner mono">Noir (Nero) · 2015 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un V8 atmosphérique de 570 chevaux, avant l'ère des Ferrari à turbo. Le son d'une époque.</div>
+      <div class="lc-car-stat">0-100 en 3.4s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-ferrari-458-italia').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-ferrari-458-italia">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>570 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ferrari 458 Italia</div>
+      <div class="lc-modal-owner">Noir (Nero) · 2015 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>V8 atmosphérique à 90°</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>570 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>540 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.4 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>324 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1380 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Double embrayage (DCT) 7 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 197 000 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#153a5c">
+      <img loading="lazy" src="img/2a7d447441.jpg" alt="Ford Focus RS Bleu · 2017"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">350 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Ford Focus RS</div>
+      <div class="lc-car-owner mono">Bleu · 2017 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Une compacte à 350 chevaux et un bleu qui se voit de loin. La RS de troisième génération.</div>
+      <div class="lc-car-stat">0-100 en 4.7s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-ford-focus-rs-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-ford-focus-rs-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>350 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Ford Focus RS</div>
+      <div class="lc-modal-owner">Bleu · 2017 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.3L EcoBoost</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>350 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>440 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.7 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>266 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1547 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports (MMT6)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 40 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/8577ed71bb.jpg" alt="Megane 3 RS Gris · 2009"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">260 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Megane 3 RS</div>
+      <div class="lc-car-owner mono">Gris · 2009 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">260 chevaux, un 2.0 turbo et un châssis réputé pour sa précision. La RS de troisième génération.</div>
+      <div class="lc-car-stat">0-100 en 6.0s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-megane-3-rs-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-megane-3-rs-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>260 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Megane 3 RS</div>
+      <div class="lc-modal-owner">Gris · 2009 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.0L turbo, 4 cyl. en ligne</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>260 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>360 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.0 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>254 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1379 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 26 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/5effa9f1b6.jpg" alt="Megane 4 RS Trophy Gris · 2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">280 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Megane 4 RS Trophy</div>
+      <div class="lc-car-owner mono">Gris · 2018 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La Megane 4 RS dans sa livrée grise&nbsp;: 280 chevaux, un 1.8 TCe et la boîte EDC.</div>
+      <div class="lc-car-stat">0-100 en 5.8s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-megane-4-rs-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-megane-4-rs-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>280 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Megane 4 RS Trophy</div>
+      <div class="lc-modal-owner">Gris · 2018 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.8L TCe</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>280 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>390 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>5.8 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1400 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>EDC 6 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 38 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen, phase 1</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#3a2226">
+      <img loading="lazy" src="img/2f32ea8746.jpg" alt="Mercedes A45 S AMG Gris et rouge · 2022"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">421 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Mercedes A45 S AMG</div>
+      <div class="lc-car-owner mono">Gris et rouge · 2022 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">421 chevaux sortis d'un quatre-cylindres de 2.0 litres. Une compacte AMG qui n'a rien d'une petite voiture sage.</div>
+      <div class="lc-car-stat">0-100 en 3.9s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-mercedes-a45s-gris-et-rouge').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-mercedes-a45s-gris-et-rouge">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>421 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Mercedes A45 S AMG</div>
+      <div class="lc-modal-owner">Gris et rouge · 2022 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.0L turbo, 4 cyl. en ligne</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>421 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>500 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>3.9 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>270 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1635 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Double embrayage 8 rapports (AMG SPEEDSHIFT DCT 8G)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 80 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>4ᵉ gen (W177)</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#12314f">
+      <img loading="lazy" src="img/fce53b4144.jpg" alt="Mercedes CLA 45 AMG Bleu · 2013-2019"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">381 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Mercedes CLA 45 AMG</div>
+      <div class="lc-car-owner mono">Bleu · 2013-2019 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Un coupé quatre portes de 381 chevaux dans un bleu profond. La CLA 45 AMG, première génération.</div>
+      <div class="lc-car-stat">0-100 en 4.2s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-mercedes-cla45-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-mercedes-cla45-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>381 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Mercedes CLA 45 AMG</div>
+      <div class="lc-modal-owner">Bleu · 2013-2019 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>2.0L turbo, 4 cyl. en ligne (M133)</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>381 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>475 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.2 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1650 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Double embrayage 7 rapports (7G-DCT)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 40 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>C117</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#2a2a30">
+      <img loading="lazy" src="img/a2859c43f7.jpg" alt="Mercedes-AMG Classe G 63 Gris · 2018"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">585 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Mercedes-AMG Classe G 63</div>
+      <div class="lc-car-owner mono">Gris · 2018 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">L'icône tout-terrain passée à la salle de sport&nbsp;: un V8 biturbo de 585 chevaux sous une silhouette qui n'a presque pas bougé.</div>
+      <div class="lc-car-stat">0-100 en 4.5s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-mercedes-class-g-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-mercedes-class-g-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>585 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Mercedes-AMG Classe G 63</div>
+      <div class="lc-modal-owner">Gris · 2018 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4.0L V8 biturbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>585 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>850 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>4.5 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>220 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>2450 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Automatique 9G-TRONIC 9 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 200 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>2ᵉ gen</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#1a1a1c">
+      <img loading="lazy" src="img/42d9544d5e.jpg" alt="Peugeot 308 GTI Noir · 2019"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">270 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Peugeot 308 GTI</div>
+      <div class="lc-car-owner mono">Noir · 2019 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">La 308 sportive de Peugeot&nbsp;: 270 chevaux, un 1.6 THP et une lame rouge à l'avant.</div>
+      <div class="lc-car-stat">0-100 en 6.0s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-peugeot-308-gti-noir').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-peugeot-308-gti-noir">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>270 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Peugeot 308 GTI</div>
+      <div class="lc-modal-owner">Noir · 2019 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.6L THP</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>270 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>330 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>6.0 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>250 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1280 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 6 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf</span><span>≈ 40 000 €</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>T9, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#12314f">
+      <img loading="lazy" src="img/333325b215.jpg" alt="Renault 5 GT Turbo Bleu · 1990"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">121 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Renault 5 GT Turbo</div>
+      <div class="lc-car-owner mono">Bleu · 1990 · Croisée en rassemblement</div>
+      <div class="lc-car-desc">Une Supercinq turbo des années 90&nbsp;: 121 chevaux seulement, mais 1255 kilos et un caractère de petite fusée.</div>
+      <div class="lc-car-stat">0-100 en 8.0s</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-renault-5-bleu').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal" id="modal-renault-5-bleu">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>121 CH</span></div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Renault 5 GT Turbo</div>
+      <div class="lc-modal-owner">Bleu · 1990 · Croisée en rassemblement</div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>4 cyl. en ligne turbo</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>121 ch</span></div>
+      <div class="lc-spec-row"><span>Couple</span><span>165 Nm</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>8.0 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>204 km/h</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1255 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle 5 rapports</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (1990)</span><span>79 000 F (≈ 87 500 €)</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>1ère gen, phase 2</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+  <div class="lc-car">
+    <div class="lc-car-photo" style="--tint:#4a1216">
+      <img loading="lazy" src="img/64adad0b29.jpg" alt="Peugeot 308 Style Gris 2020" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+      <svg class="lc-placeholder-icon" style="display:none" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 26 L10 12 Q13 7 20 7 H44 Q51 7 54 12 L60 26 V32 H4 Z" stroke="#f2f0ea" stroke-width="2" fill="none"/>
+        <circle cx="16" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/><circle cx="48" cy="32" r="5" stroke="#f2f0ea" stroke-width="2"/>
+      </svg>
+      <div class="lc-car-badge">102 CH</div>
+    </div>
+    <div class="lc-car-body">
+      <div class="lc-car-name display">Peugeot 308 Style</div>
+      <div class="lc-car-owner mono">Gris · 2020 · Propriétaire : <b>enz0.sz56</b></div>
+      <div class="lc-car-desc">102 chevaux, 1205 kilos. La berline confort et sérieuse et qui se transporte partout.</div>
+      <div class="lc-car-stat">186 km/h en pointe</div>
+      <button class="lc-car-btn" onclick="document.getElementById('modal-308-gris').showModal()">Fiche technique</button>
+    </div>
+  </div>
+  <dialog class="lc-modal lc-modal-wide" id="modal-308-gris">
+    <div class="lc-modal-band"><span>LA COLLEC' · FICHE</span><span>102 CH</span></div>
+    <div class="lc-gallery">
+      <div class="lc-gallery-track" id="gallery-308-gris" onscroll="lcGalleryUpdateCounter('gallery-308-gris','counter-308-gris')">
+        <img loading="lazy" src="img/e3f3082e2e.jpg" alt="Peugeot 308 Style photo 1">
+        <img loading="lazy" src="img/efd6ec9f18.jpg" alt="Peugeot 308 Style photo 2">
+        <img loading="lazy" src="img/0475100269.jpg" alt="Peugeot 308 Style photo 3">
+        <img loading="lazy" src="img/19be0cb9f8.jpg" alt="Peugeot 308 Style photo 4">
+        <img loading="lazy" src="img/5f9ede45aa.jpg" alt="Peugeot 308 Style photo 5">
+        <img loading="lazy" src="img/560a21870d.jpg" alt="Peugeot 308 Style photo 6">
+        <img loading="lazy" src="img/21fc28b51e.jpg" alt="Peugeot 308 Style photo 7">
+        <img loading="lazy" src="img/c8dd96caa2.jpg" alt="Peugeot 308 Style photo 8">
+      </div>
+      <button class="lc-gallery-arrow prev" onclick="lcGalleryNav('gallery-308-gris', -1)" aria-label="Photo précédente">&#8249;</button>
+      <button class="lc-gallery-arrow next" onclick="lcGalleryNav('gallery-308-gris', 1)" aria-label="Photo suivante">&#8250;</button>
+      <div class="lc-gallery-counter" id="counter-308-gris">1 / 8</div>
+    </div>
+    <div class="lc-modal-head">
+      <form method="dialog" class="lc-modal-close-form"><button class="lc-modal-close" type="submit">&times;</button></form>
+      <div class="lc-modal-name">Peugeot 308 Style</div>
+      <div class="lc-modal-owner">Gris · 2020 — Propriétaire : <b>enz0.sz56</b></div>
+    </div>
+    <div class="lc-modal-specs">
+      <div class="lc-spec-row"><span>Moteur</span><span>1.5L BlueHDi, 4 cyl.</span></div>
+      <div class="lc-spec-row"><span>Puissance</span><span>102 ch</span></div>
+      <div class="lc-spec-row"><span>0-100 km/h</span><span>11.5 s</span></div>
+      <div class="lc-spec-row"><span>Vitesse max</span><span>186 km/h</span></div>
+      <div class="lc-spec-row"><span>Consommation mixte</span><span>3.7 L/100km</span></div>
+      <div class="lc-spec-row"><span>Coffre</span><span>420 L</span></div>
+      <div class="lc-spec-row"><span>Poids</span><span>1205 kg</span></div>
+      <div class="lc-spec-row"><span>Boîte</span><span>Manuelle</span></div>
+      <div class="lc-spec-row"><span>Carrosserie</span><span>Compacte 5 portes</span></div>
+      <div class="lc-spec-row"><span>Places</span><span>5</span></div>
+      <div class="lc-spec-row"><span>Génération</span><span>3ᵉ gen, phase 1 (Style, i-Cockpit)</span></div>
+      <div class="lc-spec-row"><span>Prix neuf (2020)</span><span>≈ 27 000 €</span></div>
+    </div>
+    <div class="lc-modal-stamp"><div class="lc-seal">LA<br>COLLEC'</div><span>Données indicatives, issues des fiches constructeur.</span></div>
+  </dialog>
+
+</div>
+
+<footer class="lc-footer">
+  <div>© 2026 LA COLLEC'</div>
+  <div class="lc-footer-links">
+    <a href="index.html">Accueil</a>
+    <a href="index.html#faq">FAQ</a>
+    <a href="index.html#join">Rejoindre</a>
+    <a href="https://www.instagram.com/lacollec.56/" target="_blank" rel="noopener">Instagram</a>
+    <a href="https://www.tiktok.com/@lacollec56" target="_blank" rel="noopener">TikTok</a>
+  </div>
+  <div><a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a> · <a href="charte.html">Charte</a></div>
+</footer>
+
+<script>
+  // ---------- GALERIE PHOTO DANS LES FICHES ----------
+  function lcGalleryNav(trackId, dir){
+    const track = document.getElementById(trackId);
+    if(!track) return;
+    track.scrollBy({ left: dir * track.clientWidth, behavior: 'smooth' });
+  }
+
+  function lcGalleryUpdateCounter(trackId, counterId){
+    const track = document.getElementById(trackId);
+    const counter = document.getElementById(counterId);
+    if(!track || !counter) return;
+    const total = track.children.length;
+    const idx = Math.round(track.scrollLeft / track.clientWidth) + 1;
+    counter.textContent = `${Math.min(Math.max(idx,1), total)} / ${total}`;
+  }
+
+  document.querySelectorAll('.lc-gallery-track').forEach(track => {
+    // Glissé souris + tactile
+    let isDown = false, startX = 0, scrollStart = 0, moved = false;
+    function pointerDown(x){ isDown=true; moved=false; startX=x; scrollStart=track.scrollLeft; track.classList.add('dragging'); }
+    function pointerMove(x){ if(!isDown) return; const delta=x-startX; if(Math.abs(delta)>4) moved=true; track.scrollLeft=scrollStart-delta; }
+    function pointerUp(){ isDown=false; track.classList.remove('dragging'); }
+    track.addEventListener('mousedown', e => pointerDown(e.pageX));
+    window.addEventListener('mousemove', e => pointerMove(e.pageX));
+    window.addEventListener('mouseup', pointerUp);
+    track.addEventListener('touchstart', e => pointerDown(e.touches[0].pageX), { passive:true });
+    track.addEventListener('touchmove', e => pointerMove(e.touches[0].pageX), { passive:true });
+    track.addEventListener('touchend', pointerUp);
+  });
+</script>
+<script src="compte.js"></script>
+<script src="outils.js"></script>
+</body>
+</html>
