@@ -109,6 +109,7 @@ async function start() {
 async function refresh() {
   user = (await sb.auth.getSession()).data.session?.user;
   admin = user ? !!(await sb.rpc('is_admin')).data : false;
+  window.LC_MAINTENANCE?.(admin);
   const all = check(await sb.from('vehicles').select('*').is('supprime_le', null).order('created_at'));
   props = user ? (await sb.from('propositions').select('*')).data || [] : [];
   mine = user ? ((await sb.from('likes').select('cle')).data || []).map(x => x.cle) : [];

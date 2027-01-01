@@ -5,7 +5,7 @@ const app = document.getElementById('app'), msg = document.getElementById('msg')
 const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 const day = t => t ? new Date(t).toLocaleDateString('fr-FR') : '—';
 const label = { pending: 'En attente', approved: 'Publié', rejected: 'Refusé' };
-let badgesList = [];
+let badgesList = [], maint = { actif: false, message: '' };
 let sel = new Set(), journal = [], role = null, mods = [], contacts = [], inactive = false;
 let trash = [], backups = [], accepted = [], groupe = '', usage = null;
 let ann = { texte: '', actif: false };
@@ -27,6 +27,7 @@ async function load() {
     return render();
   }
   mods = (await sb.rpc('admin_moderateurs')).data || [];
+  maint = (await sb.from('maintenance').select('*').eq('id', 1)).data?.[0] || maint;
   badgesList = (await sb.from('badges').select('*')).data || [];
   contacts = (await sb.from('contacts').select('*').order('cree', { ascending: false })).data || [];
   msg.textContent = oldSave() ? '⚠ Pense à faire une sauvegarde (panneau Admin → Sauvegarder les données).' : '';
@@ -68,11 +69,11 @@ function render() {
   const open = signals.filter(s => !s.traite).length;
   const tabs = role === 'moderateur'
     ? [['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`]]
-    : [['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['messages', `Messages (${contacts.filter(c => !c.lu).length})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes'], ['journal', 'Journal'], ['controle', 'Contrôle']];
+    : [['comptes', `Comptes (${comptes.length})`], ['vehicules', `Véhicules (${vehicles.length})`], ['signalements', `Signalements (${open})`], ['messages', `Messages (${contacts.filter(c => !c.lu).length})`], ['annonce', 'Annonce'], ['corbeille', `Corbeille (${trash.length})`], ['sauvegardes', 'Sauvegardes'], ['journal', 'Journal'], ['controle', 'Contrôle'], ['maintenance', maint.actif ? 'Maintenance ●' : 'Maintenance']];
   app.append(h('div', { className: 'tabs' }, ...tabs
     .map(([k, t]) => h('button', { textContent: t, className: tab === k ? 'on' : '', onclick: () => { tab = k; render(); } })),
     role === 'admin' ? h('a', { className: 'btn', href: 'ecran.html', textContent: 'Écran de rassemblement ↗' }) : null));
-  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : tab === 'journal' ? log() : tab === 'messages' ? inbox() : tab === 'controle' ? health() : reports());
+  app.append(tab === 'comptes' ? accounts() : tab === 'vehicules' ? cars() : tab === 'annonce' ? announcement() : tab === 'corbeille' ? bin() : tab === 'sauvegardes' ? saves() : tab === 'journal' ? log() : tab === 'messages' ? inbox() : tab === 'controle' ? health() : tab === 'maintenance' ? maintenance() : reports());
 }
 
 function table(head, rows) {
@@ -219,6 +220,20 @@ function health() {
     btn.disabled = false;
   } });
   return h('div', {}, h('p', { textContent: 'Teste chaque photo des voitures (y compris la corbeille) et les images du site.' }), btn, out);
+}
+
+function maintenance() {
+  const text = h('textarea', { rows: 3, maxLength: 300, value: maint.message, placeholder: 'Message affiché (facultatif). Ex. : On revient ce soir à 20 h.' });
+  text.style.cssText = 'width:100%;max-width:560px;background:var(--surface);color:var(--ivory);border:1px solid var(--line);padding:10px;font:inherit';
+  const save = actif => run(SB().from('maintenance').update({ actif, message: text.value.trim() }).eq('id', 1));
+  return h('div', {},
+    h('p', { textContent: maint.actif ? 'La maintenance est ACTIVÉE : tout le monde voit « En maintenance », sauf toi.' : 'La maintenance est désactivée : le site est visible par tous.' }),
+    text, h('p', {},
+      h('button', { textContent: maint.actif ? 'Désactiver la maintenance' : 'Activer la maintenance', onclick: e => {
+        if (!maint.actif && e.target.textContent !== 'Confirmer') return void (e.target.textContent = 'Confirmer');
+        save(!maint.actif);
+      } }),
+      maint.actif ? h('button', { textContent: 'Enregistrer le message', onclick: () => save(true) }) : null));
 }
 
 function bin() {

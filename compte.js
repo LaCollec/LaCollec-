@@ -7,7 +7,7 @@ const LC_REGLAGES = {
 };
 
 // Chargement des fichiers dans l'ordre (augmente VERSION si un navigateur garde l'ancien code).
-const VERSION = 1;
+const VERSION = 2;
 if (!LC_REGLAGES.URL_SB.includes('TON-PROJET')) {
   // Emplacement réservé aux styles, pour qu'ils restent dans le même ordre dans la page.
   document.head.appendChild(document.createElement('style')).id = 'lc-style';
